@@ -159,7 +159,7 @@
       '<li><h4>Open the call</h4><p class="say">“Hi [name], this is [you] with VOS Logistics, Lime\'s operations partner in Austin. You applied for the Field Operations Associate role. Is now still a good time for a quick 10-minute call?”</p></li>' +
       '<li><h4>Explain the role (30 sec)</h4><ul>' +
         "<li>Swap batteries on Lime scooters, move scooters to busy areas, keep the fleet clean and safe.</li>" +
-        "<li>Independent contractor (1099), paid per completed task, <b>paid weekly</b>. Most people make <b>$30–$50/hr</b>.</li>" +
+        "<li>Independent contractor (1099), paid per completed task, <b>paid weekly</b>. Most people make <b>$400–$1,000+ a week</b>.</li>" +
         "<li><b>20+ hours a week</b>, in 4-hour shifts they pick in our app. Some shifts are nights and early mornings.</li></ul></li>" +
       '<li><h4>Confirm the must-haves</h4><ul class="checklist">' +
         "<li>Truck, van, SUV, or a car with a rack or trailer</li><li>Valid driver\'s license and auto insurance</li>" +

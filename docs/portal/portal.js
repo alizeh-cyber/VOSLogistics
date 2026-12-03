@@ -243,7 +243,7 @@
       '<p class="small muted">The 20-hour weekly minimum is 5 shifts. Shifts avoid rush hours. If you can\'t make a shift, drop it at least 24 hours ahead.</p></div></section>' +
       '<section class="pane" data-pane="mine"><div class="card"><h2>My upcoming shifts</h2><div id="mine"></div></div><div id="sum"></div></section>' +
       '<section class="pane" data-pane="earnings"><div id="earnBox"><p class="muted">Loading…</p></div></section>' +
-      '<section class="pane" data-pane="refer"><div class="card"><h2>Refer a friend</h2><p>Know someone dependable with a truck, van or SUV? We\'re hiring Field Operations Associates in Austin: $30–$50/hr, paid weekly, 20+ hrs/week. Send them the job link so they can apply.</p>' +
+      '<section class="pane" data-pane="refer"><div class="card"><h2>Refer a friend</h2><p>Know someone dependable with a truck, van or SUV? We\'re hiring Field Operations Associates in Austin: $400–$1,000+/week, paid weekly, 20+ hrs/week. Send them the job link so they can apply.</p>' +
       '<div class="toolbar" style="margin:0"><button class="btn" id="shareBtn">Share job link</button><button class="btn ghost" id="copyBtn">Copy link</button><a class="btn ghost" href="' + esc(VOS.JOB_URL) + '" target="_blank" rel="noopener">View job posting</a></div>' +
       '<p class="small" style="margin:12px 0 0">Your referral link: <a href="' + esc(VOS.REFER_URL) + '" target="_blank" rel="noopener"><b>' + esc(VOS.REFER_URL.replace(/^https?:\/\//, "")) + "</b></a></p>" +
       '<div class="notice" id="shareOk"></div>' +
@@ -264,7 +264,7 @@
     bindProfile();
 
     $("shareBtn").onclick = async function () {
-      var data = { title: "Lime Field Operations Associate – VOS Logistics", text: "VOS Logistics is hiring in Austin: $30–$50/hr, paid weekly. Apply here:", url: VOS.REFER_URL };
+      var data = { title: "Lime Field Operations Associate – VOS Logistics", text: "VOS Logistics is hiring in Austin: $400–$1,000+/week, paid weekly. Apply here:", url: VOS.REFER_URL };
       if (navigator.share) { try { await navigator.share(data); } catch (e) { /* cancelled */ } }
       else copyLink();
     };
