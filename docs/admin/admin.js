@@ -419,13 +419,32 @@
     var today = iso(new Date());
     var r = await Promise.all([
       sb.from("shift_signups").select("user_id,slot_id").gte("slot_id", today),
-      sb.from("payroll_entries").select("email,tasks,week_start")
+      sb.from("payroll_entries").select("email,tasks,week_start,actual_pay"),
+      sb.from("payroll_weeks").select("week_start,week_end").order("week_start", { ascending: false }).limit(1)
     ]);
-    var up = {}, tasks = {}, lastWeek = {};
+    var up = {}, tasks = {}, lastWeek = {}, pay = {};
     (r[0].data || []).forEach(function (x) { up[x.user_id] = (up[x.user_id] || 0) + 1; });
-    (r[1].data || []).forEach(function (x) { tasks[x.email] = (tasks[x.email] || 0) + x.tasks; if (!lastWeek[x.email] || x.week_start > lastWeek[x.email]) lastWeek[x.email] = x.week_start; });
-    rosterAct = { up: up, tasks: tasks, lastWeek: lastWeek };
+    (r[1].data || []).forEach(function (x) {
+      tasks[x.email] = (tasks[x.email] || 0) + x.tasks;
+      if (!lastWeek[x.email] || x.week_start > lastWeek[x.email]) lastWeek[x.email] = x.week_start;
+      (pay[x.email] = pay[x.email] || []).push(x);
+    });
+    rosterAct = { up: up, tasks: tasks, lastWeek: lastWeek, pay: pay, latest: (r[2].data || [])[0] || null };
     if (tab === "roster" && $("rtable")) rosterTable();
+  }
+  function earningsFor(a, login) {
+    if (!rosterAct) return null;
+    var emails = [login].concat(data.invites.filter(function (i) { return i.claimed_by === a.user_id; }).map(function (i) { return i.email; }));
+    var seen = {}, rows = [];
+    emails.forEach(function (e) { if (e && !seen[e]) { seen[e] = 1; rows = rows.concat(rosterAct.pay[e] || []); } });
+    var today = austinDay(new Date()), ym = today.slice(0, 7), y = today.slice(0, 4), L = rosterAct.latest;
+    var sum = function (f) { return rows.filter(f).reduce(function (t, x) { return t + Number(x.actual_pay); }, 0); };
+    var lw = L ? rows.filter(function (x) { return x.week_start === L.week_start; }) : [];
+    return {
+      latest: L, week: lw.reduce(function (t, x) { return t + Number(x.actual_pay); }, 0), weekTasks: lw.reduce(function (t, x) { return t + x.tasks; }, 0),
+      month: sum(function (x) { return x.week_start.slice(0, 7) === ym; }), monthName: ["January","February","March","April","May","June","July","August","September","October","November","December"][+ym.slice(5, 7) - 1],
+      ytd: sum(function (x) { return x.week_start.slice(0, 4) === y; }), year: y
+    };
   }
   function rosterState(a) {
     var w = waiverFor(a.user_id);
@@ -475,6 +494,15 @@
             (a.email ? '<a class="btn ghost sm" href="mailto:' + esc(a.email) + '">Email</a>' : "") + "</div>" +
             '<p class="tiny" style="margin-top:6px">Logs in with ' + esc(login) + " · joined " + fmtDate(a.created_at) + "</p></div>" +
           '<div class="rsec"><h4>Pay plan</h4><select data-plan="' + a.user_id + '" style="max-width:320px">' + planOptions(a.pay_plan) + '</select><p class="tiny" style="margin-top:6px">' + esc(planTiers(a.pay_plan)) + "</p></div>" +
+          (function () {
+            var e = earningsFor(a, login);
+            if (!e) return '<div class="rsec"><h4>Earnings</h4><p class="tiny">Loading…</p></div>';
+            var wl = e.latest ? weekLabel(e.latest.week_start, e.latest.week_end).replace(/, \d{4}$/, "") : "";
+            return '<div class="rsec rearn"><h4>Earnings <span class="tiny">(actual pay)</span></h4><div class="earn3">' +
+              '<div><span>Latest week</span><b>' + money(e.week) + '</b><em>' + (e.latest ? esc(wl) + " · " + e.weekTasks + " tasks" : "No weeks uploaded yet") + "</em></div>" +
+              '<div><span>This month</span><b>' + money(e.month) + "</b><em>" + esc(e.monthName) + "</em></div>" +
+              '<div><span>Year to date</span><b>' + money(e.ytd) + "</b><em>" + esc(e.year) + "</em></div></div></div>";
+          })() +
           '<div class="rsec"><h4>Agreement</h4>' + (w
             ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">Signed under an older pay plan</b> on ' : "Signed ") + esc(fmtDate(w.signed_at)) + '</p><button class="btn ghost sm" data-wpdf="' + esc(w.pdf_path) + '" data-n="' + esc(a.full_name) + '">Download signed PDF</button>'
             : '<p class="small" style="margin:0">Not signed yet. They\'ll be asked to sign when they log in.</p>') + "</div>" +
