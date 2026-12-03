@@ -3,6 +3,7 @@ window.VOS = {
   SUPABASE_URL: "https://xzlnzldolzqlhbqfgjeh.supabase.co",
   SUPABASE_KEY: "sb_publishable_NqaGDUXVR33CekpHZyntFg_f-i5FDGy",
   JOB_URL: "https://alizeh-cyber.github.io/VOSLogistics/",
+  REFER_URL: "https://tinyurl.com/VOSLogisticsApply", // short link associates share to refer a friend
   SWAPS_ADVANCED: 40,
   SWAPS_BEGINNER: 25
 };

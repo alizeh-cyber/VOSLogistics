@@ -245,6 +245,7 @@
       '<section class="pane" data-pane="earnings"><div id="earnBox"><p class="muted">Loading…</p></div></section>' +
       '<section class="pane" data-pane="refer"><div class="card"><h2>Refer a friend</h2><p>Know someone dependable with a truck, van or SUV? We\'re hiring Field Operations Associates in Austin: $30–$50/hr, paid weekly, 20+ hrs/week. Send them the job link so they can apply.</p>' +
       '<div class="toolbar" style="margin:0"><button class="btn" id="shareBtn">Share job link</button><button class="btn ghost" id="copyBtn">Copy link</button><a class="btn ghost" href="' + esc(VOS.JOB_URL) + '" target="_blank" rel="noopener">View job posting</a></div>' +
+      '<p class="small" style="margin:12px 0 0">Your referral link: <a href="' + esc(VOS.REFER_URL) + '" target="_blank" rel="noopener"><b>' + esc(VOS.REFER_URL.replace(/^https?:\/\//, "")) + "</b></a></p>" +
       '<div class="notice" id="shareOk"></div>' +
       '<p class="small muted" style="margin-top:16px">Referral discount: once you\'ve completed 200 tasks, each person you refer who completes their first 200 tasks lowers your VOS fee by $0.05 per task for 3 months. See section 3 of your agreement.</p></div></section>' +
       '<section class="pane" data-pane="account">' + profileCard() +
@@ -263,15 +264,15 @@
     bindProfile();
 
     $("shareBtn").onclick = async function () {
-      var data = { title: "Lime Field Operations Associate – VOS Logistics", text: "VOS Logistics is hiring in Austin: $30–$50/hr, paid weekly. Apply here:", url: VOS.JOB_URL };
+      var data = { title: "Lime Field Operations Associate – VOS Logistics", text: "VOS Logistics is hiring in Austin: $30–$50/hr, paid weekly. Apply here:", url: VOS.REFER_URL };
       if (navigator.share) { try { await navigator.share(data); } catch (e) { /* cancelled */ } }
       else copyLink();
     };
     $("copyBtn").onclick = copyLink;
     function copyLink() {
       var done = function () { $("shareOk").textContent = "Link copied. Paste it in a text or message."; };
-      if (navigator.clipboard) navigator.clipboard.writeText(VOS.JOB_URL).then(done, function () { prompt("Copy this link:", VOS.JOB_URL); });
-      else prompt("Copy this link:", VOS.JOB_URL);
+      if (navigator.clipboard) navigator.clipboard.writeText(VOS.REFER_URL).then(done, function () { prompt("Copy this link:", VOS.REFER_URL); });
+      else prompt("Copy this link:", VOS.REFER_URL);
     }
     $("dlWaiver").onclick = async function () {
       $("dlErr").textContent = "";
