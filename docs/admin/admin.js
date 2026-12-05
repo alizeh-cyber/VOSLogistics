@@ -673,6 +673,7 @@
   async function drawPayroll() {
     var v = $("view");
     v.innerHTML = '<div class="card" id="teamTasks"><h2>Team tasks per week</h2><p class="muted small">Loading…</p></div>' +
+      '<div class="card" id="vosCut"><h2>VOS cut per week</h2><p class="muted small">Loading…</p></div>' +
       '<div class="card"><h2>Upload Lime weekly report</h2>' +
       '<p class="small muted">Choose the "Logistics Provider Weekly Report" PDF from Lime. Everyone in it gets that week added to their Pay tab. Rent is worked out from each person\'s pay plan, their task count and active referrals. Uploading the same week again updates it; bonuses and manual rent changes are kept.</p>' +
       '<div class="toolbar" style="margin:0"><input type="file" id="limePdf" accept="application/pdf,.pdf" style="max-width:100%"><span class="small muted" id="upMsg"></span></div>' +
@@ -700,7 +701,7 @@
     var seq = ++ttSeq;
     if (!weeks.length) { box.innerHTML = '<h2>Team tasks per week</h2><p class="muted small">This fills in as you upload each week\'s Lime report below.</p>'; return; }
     var shown = weeks.slice(0, 12).reverse(); // oldest -> newest, last 12 weeks
-    var e = await sb.from("payroll_entries").select("week_start,tasks").gte("week_start", shown[0].week_start);
+    var e = await sb.from("payroll_entries").select("week_start,tasks,gross,rent_total,bonus,actual_pay").gte("week_start", shown[0].week_start);
     if (seq !== ttSeq || !$("teamTasks")) return;
     var people = {};
     (e.data || []).forEach(function (x) { if (x.tasks > 0) people[x.week_start] = (people[x.week_start] || 0) + 1; });
@@ -728,15 +729,68 @@
         pts.slice().reverse().map(function (p) { return "<tr><td>" + esc(p.range) + '</td><td class="num">' + nf(p.tasks) + '</td><td class="num">' + p.people + '</td><td class="num">' + (p.people ? nf(p.per) : "—") + "</td></tr>"; }).join("") +
       "</tbody></table></div></details>";
     ttPts = pts; renderTTChart();
+    drawVosCut(shown, e.data || []);
   }
-  var ttPts = [], ttW = 0;
+
+  // VOS's cut each week = what Lime pays for the team (gross) minus what VOS pays out (actual pay).
+  // That is the per-task fees ("rent") minus any bonuses VOS paid.
+  function drawVosCut(shown, entries) {
+    var box = $("vosCut"); if (!box) return;
+    var by = {};
+    entries.forEach(function (x) {
+      var b = by[x.week_start] = by[x.week_start] || { gross: 0, rent: 0, bonus: 0, pay: 0, tasks: 0 };
+      b.gross += +x.gross; b.rent += +x.rent_total; b.bonus += +x.bonus; b.pay += +x.actual_pay; b.tasks += x.tasks;
+    });
+    var r2 = function (n) { return Math.round(n * 100) / 100; };
+    var pts = shown.map(function (w) {
+      var b = by[w.week_start] || { gross: 0, rent: 0, bonus: 0, pay: 0, tasks: 0 };
+      var cut = r2(b.gross - b.pay);
+      return { ws: w.week_start, range: weekLabel(w.week_start, w.week_end), label: fmtShort(w.week_start), value: cut,
+        gross: r2(b.gross), rent: r2(b.rent), bonus: r2(b.bonus), pay: r2(b.pay), tasks: b.tasks,
+        pct: b.gross ? Math.round(cut / b.gross * 1000) / 10 : 0, perTask: b.tasks ? cut / b.tasks : 0 };
+    });
+    var last = pts[pts.length - 1], prev = pts.length > 1 ? pts[pts.length - 2] : null;
+    var recent = pts.slice(-4), avg = recent.reduce(function (a, p) { return a + p.value; }, 0) / recent.length;
+    var total = pts.reduce(function (a, p) { return a + p.value; }, 0);
+    var change;
+    if (prev && prev.value) {
+      var d = last.value - prev.value, pct = Math.round(d / Math.abs(prev.value) * 100);
+      change = (d > 0 ? "▲ +" : d < 0 ? "▼ −" : "") + money(Math.abs(d)) + " (" + (pct > 0 ? "+" : "") + pct + "%) vs week before";
+    } else change = "First week on record";
+    box.innerHTML = '<div class="toolbar" style="justify-content:space-between;margin:0 0 4px"><h2 style="margin:0">VOS cut per week</h2><span class="small muted">What Lime paid for the team minus what VOS paid out</span></div>' +
+      '<div class="tt-tiles">' +
+        '<div><span>Latest week</span><b>' + money(last.value) + "</b><em>" + esc(last.range) + "</em></div>" +
+        '<div><span>Change</span><b class="tt-chg">' + (prev ? (last.value >= prev.value ? "Up" : "Down") : "—") + "</b><em>" + esc(change) + "</em></div>" +
+        '<div><span>' + (recent.length > 1 ? recent.length + "-week average" : "Average") + "</span><b>" + money(avg) + "</b><em>per week</em></div>" +
+        '<div><span>Share of team gross</span><b>' + last.pct + "%</b><em>" + money(last.perTask) + " per task · latest week</em></div>" +
+      "</div>" +
+      '<div class="tt-chart" id="cutChart" role="img" aria-label="Bar chart of VOS cut per week"></div>' +
+      '<p class="small" style="margin:6px 0 0">Total over the last ' + pts.length + " week" + (pts.length === 1 ? "" : "s") + ": <b>" + money(total) + "</b></p>" +
+      '<details class="tt-table"><summary class="small">Show as table</summary><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Lime paid (team gross)</th><th class="num">Fees kept</th><th class="num">Bonuses paid</th><th class="num">Paid to associates</th><th class="num">VOS cut</th><th class="num">% of gross</th></tr></thead><tbody>' +
+        pts.slice().reverse().map(function (p) { return "<tr><td>" + esc(p.range) + '</td><td class="num">' + money(p.gross) + '</td><td class="num">' + money(p.rent) + '</td><td class="num">' + (p.bonus ? "−" + money(p.bonus) : money(0)) + '</td><td class="num">' + money(p.pay) + '</td><td class="num"><b>' + money(p.value) + '</b></td><td class="num">' + p.pct + "%</td></tr>"; }).join("") +
+      "</tbody></table></div></details>";
+    cutPts = pts; renderCutChart();
+  }
+  var cutPts = [];
+  function renderCutChart() {
+    barChart("cutChart", cutPts, function (v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); }, "#2f5d8a", function (p) {
+      return "<b>" + esc(p.range) + "</b><br>VOS cut " + money(p.value) + " (" + p.pct + "% of gross)<br>Fees " + money(p.rent) + (p.bonus ? " − bonuses " + money(p.bonus) : "") + '<br><span class="muted">Click to open this week below</span>';
+    });
+  }
+  var ttPts = [];
   function fmtShort(d) { var p = d.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   function niceMax(v) { if (v <= 0) return 10; var m = Math.pow(10, Math.floor(Math.log10(v))), n = v / m; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * m; }
   function renderTTChart() {
-    var el = $("ttChart"); if (!el || !ttPts.length) return;
-    var W = el.clientWidth || 600, H = 220, L = 44, Rr = 8, T = 12, B = 28;
-    ttW = W;
-    var max = niceMax(Math.max.apply(null, ttPts.map(function (p) { return p.tasks; })) * 1.1);
+    ttPts.forEach(function (p) { p.value = p.tasks; });
+    barChart("ttChart", ttPts, function (v) { return Number(v).toLocaleString("en-US"); }, "#3f7d1c", function (p) {
+      return "<b>" + esc(p.range) + "</b><br>" + Number(p.tasks).toLocaleString("en-US") + " team tasks<br>" + p.people + " people" + (p.people ? " · " + Number(p.per).toLocaleString("en-US") + " each" : "") + '<br><span class="muted">Click to open this week below</span>';
+    });
+  }
+  function barChart(id, ttPts, fmt, color, tipHtml) {
+    var el = $(id); if (!el || !ttPts.length) return;
+    var W = el.clientWidth || 600, H = 220, L = 52, Rr = 8, T = 12, B = 28;
+    el.dataset.w = W;
+    var max = niceMax(Math.max.apply(null, ttPts.map(function (p) { return Math.max(0, p.value); })) * 1.1);
     var pw = W - L - Rr, ph = H - T - B, n = ttPts.length, slot = pw / Math.max(n, 4);
     var bw = Math.min(56, Math.max(10, slot * 0.62)), x0 = L + (pw - slot * n) / 2;
     var y = function (v) { return T + ph - v / max * ph; };
@@ -744,24 +798,24 @@
     for (var i = 0; i <= 4; i++) {
       var v = max * i / 4, yy = Math.round(y(v)) + 0.5;
       g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + (i ? "#eceef1" : "#c9ced4") + '" stroke-width="1"/>' +
-        '<text x="' + (L - 8) + '" y="' + (yy + 4) + '" text-anchor="end" class="tt-ax">' + Number(v).toLocaleString("en-US") + "</text>";
+        '<text x="' + (L - 8) + '" y="' + (yy + 4) + '" text-anchor="end" class="tt-ax">' + fmt(v) + "</text>";
     }
     var step = Math.ceil(n / Math.max(1, Math.floor(pw / 64)));
     var bars = ttPts.map(function (p, i) {
-      var cx = x0 + slot * i + slot / 2, top = y(p.tasks), h = Math.max(0, T + ph - top), r = Math.min(4, bw / 2, h);
+      var cx = x0 + slot * i + slot / 2, top = y(Math.max(0, p.value)), h = Math.max(0, T + ph - top), r = Math.min(4, bw / 2, h);
       var path = h > 0 ? "M" + (cx - bw / 2) + "," + (T + ph) + "V" + (top + r) + "Q" + (cx - bw / 2) + "," + top + " " + (cx - bw / 2 + r) + "," + top + "H" + (cx + bw / 2 - r) + "Q" + (cx + bw / 2) + "," + top + " " + (cx + bw / 2) + "," + (top + r) + "V" + (T + ph) + "Z" : "";
       var lab = (i % step === (n - 1) % step) ? '<text x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle" class="tt-ax' + (i === n - 1 ? " tt-last" : "") + '">' + esc(p.label) + "</text>" : "";
-      var val = i === n - 1 ? '<text x="' + cx + '" y="' + (top - 6) + '" text-anchor="middle" class="tt-val">' + Number(p.tasks).toLocaleString("en-US") + "</text>" : "";
+      var val = i === n - 1 ? '<text x="' + cx + '" y="' + (top - 6) + '" text-anchor="middle" class="tt-val">' + (fmt === null ? "" : (p.value % 1 ? money(p.value) : fmt(p.value))) + "</text>" : "";
       return '<g class="tt-bar" data-i="' + i + '"><rect x="' + (x0 + slot * i) + '" y="' + T + '" width="' + slot + '" height="' + ph + '" fill="transparent"/>' +
-        '<path d="' + path + '" fill="#3f7d1c"/>' + val + lab + "</g>";
+        '<path d="' + path + '" fill="' + color + '"/>' + val + lab + "</g>";
     }).join("");
-    el.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' + g + bars + '</svg><div class="tt-tip" id="ttTip" hidden></div>';
-    var tip = $("ttTip");
+    el.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' + g + bars + '</svg><div class="tt-tip" hidden></div>';
+    var tip = el.querySelector(".tt-tip");
     el.querySelectorAll(".tt-bar").forEach(function (b) {
       var p = ttPts[+b.dataset.i];
       var show = function () {
         el.querySelectorAll(".tt-bar").forEach(function (o) { o.classList.toggle("dim", o !== b); });
-        tip.innerHTML = "<b>" + esc(p.range) + "</b><br>" + Number(p.tasks).toLocaleString("en-US") + " team tasks<br>" + p.people + " people" + (p.people ? " · " + Number(p.per).toLocaleString("en-US") + " each" : "") + '<br><span class="muted">Click to open this week below</span>';
+        tip.innerHTML = tipHtml(p);
         tip.hidden = false;
         var bx = b.getBBox(), left = Math.min(Math.max(bx.x + bx.width / 2 - 90, 0), W - 180);
         tip.style.left = left + "px"; tip.style.top = "0px";
@@ -775,7 +829,10 @@
       });
     });
   }
-  window.addEventListener("resize", function () { var el = $("ttChart"); if (el && Math.abs(el.clientWidth - ttW) > 8) renderTTChart(); });
+  window.addEventListener("resize", function () {
+    var el = $("ttChart"); if (el && Math.abs(el.clientWidth - (+el.dataset.w || 0)) > 8) renderTTChart();
+    el = $("cutChart"); if (el && Math.abs(el.clientWidth - (+el.dataset.w || 0)) > 8) renderCutChart();
+  });
 
   async function drawWeek(w) {
     var r = await sb.from("payroll_entries").select("*").eq("week_start", w.week_start);
