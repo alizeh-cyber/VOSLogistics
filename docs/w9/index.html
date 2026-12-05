@@ -6,7 +6,7 @@
 <title>VOS Logistics – W-9 Tax Form</title>
 <meta name="robots" content="noindex">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <style>
   :root { --lime:#5A9E1B; --dark:#1F2A1A; --light:#EEF6E4; --line:#C9DDB5; --err:#B3261E; }
   * { box-sizing:border-box; }
@@ -168,8 +168,6 @@
 <script>
 const SUPABASE_URL = "https://xzlnzldolzqlhbqfgjeh.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_NqaGDUXVR33CekpHZyntFg_f-i5FDGy";
-const FORM_REV = "Form W-9 (Rev. March 2024)";
-const CLASS_LABEL = { individual: "Individual/sole proprietor", c_corp: "C corporation", s_corp: "S corporation", partnership: "Partnership", trust_estate: "Trust/estate", llc: "Limited liability company", other: "Other" };
 
 const supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
@@ -218,86 +216,55 @@ pad.addEventListener("pointermove", e => { if (!drawing) return; const p = pos(e
 ["pointerup", "pointercancel", "pointerleave"].forEach(t => pad.addEventListener(t, () => drawing = false));
 $("clearSig").onclick = () => { ctx.clearRect(0, 0, pad.width, pad.height); hasInk = false; };
 
-// ---------- PDF (substitute Form W-9) ----------
-function buildPdf(d) {
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: "pt", format: "letter" });
-  const M = 50, W = 612 - 2 * M;
-  let y = 54;
-  const text = (s, size, style, color) => {
-    doc.setFont("helvetica", style || "normal"); doc.setFontSize(size || 10);
-    doc.setTextColor.apply(doc, color || [31, 42, 26]);
-    doc.splitTextToSize(s, W).forEach(l => { doc.text(l, M, y); y += size * 1.35; });
-  };
-  const box = (num, label, value) => {
-    doc.setDrawColor(150); doc.setLineWidth(0.6);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(90, 100, 85);
-    doc.text((num ? num + "  " : "") + label, M + 4, y + 9);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(20, 20, 20);
-    const lines = doc.splitTextToSize(value || " ", W - 10);
-    lines.forEach((l, i) => doc.text(l, M + 4, y + 23 + i * 13));
-    const h = 30 + (lines.length - 1) * 13;
-    doc.rect(M, y, W, h); y += h;
-  };
+// ---------- PDF: the official IRS Form W-9 (Rev. March 2024), filled in ----------
+// Field names come from the IRS fillable PDF in ../assets/fw9.pdf. Only page 1 (the form itself) is kept.
+const F = "topmostSubform[0].Page1[0].";
+const CLASS_BOX = { individual: 0, c_corp: 1, s_corp: 2, partnership: 3, trust_estate: 4, llc: 5, other: 6 };
+function trimmedSignature() {
+  // crop the drawn signature to the ink so it fits neatly on the form's signature line
+  const w = pad.width, h = pad.height, px = ctx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const c = document.createElement("canvas"), m = 4;
+  c.width = Math.max(1, x1 - x0 + 2 * m); c.height = Math.max(1, y1 - y0 + 2 * m);
+  c.getContext("2d").drawImage(pad, x0 - m, y0 - m, c.width, c.height, 0, 0, c.width, c.height);
+  return { png: c.toDataURL("image/png"), w: c.width, h: c.height };
+}
+async function buildPdf(d) {
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const bytes = await (await fetch("../assets/fw9.pdf")).arrayBuffer();
+  const src = await PDFDocument.load(bytes);
+  const form = src.getForm();
+  const T = (n, v) => { if (v) form.getTextField(F + n).setText(v); };
+  T("f1_01[0]", d.legal_name);
+  T("f1_02[0]", d.business_name);
+  form.getCheckBox(F + "Boxes3a-b_ReadOrder[0].c1_1[" + CLASS_BOX[d.tax_class] + "]").check();
+  if (d.tax_class === "llc") T("Boxes3a-b_ReadOrder[0].f1_03[0]", d.llc_class);
+  if (d.tax_class === "other") T("Boxes3a-b_ReadOrder[0].f1_04[0]", d.other_class);
+  if (d.foreign_partners) form.getCheckBox(F + "Boxes3a-b_ReadOrder[0].c1_2[0]").check();
+  T("f1_05[0]", d.exempt_payee_code);
+  T("f1_06[0]", d.fatca_code);
+  T("Address_ReadOrder[0].f1_07[0]", d.address_line);
+  T("Address_ReadOrder[0].f1_08[0]", d.city_state_zip);
+  T("f1_09[0]", "VOS Logistics\nAustin, TX");
+  if (d.tin_type === "ssn") { T("f1_11[0]", d.tin.slice(0, 3)); T("f1_12[0]", d.tin.slice(3, 5)); T("f1_13[0]", d.tin.slice(5)); }
+  else { T("f1_14[0]", d.tin.slice(0, 2)); T("f1_15[0]", d.tin.slice(2)); }
+  form.flatten();
 
-  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(20, 20, 20);
-  doc.text("Form W-9", M, y);
-  doc.setFontSize(12); doc.text("Request for Taxpayer Identification Number and Certification", M + 100, y - 2);
-  y += 14;
-  text("Substitute " + FORM_REV + " · Department of the Treasury, Internal Revenue Service · Completed electronically for VOS Logistics (Austin, Texas)", 8, "normal", [90, 100, 85]);
-  y += 8;
-
-  box("1", "Name of entity/individual (as shown on your income tax return)", d.legal_name);
-  box("2", "Business name/disregarded entity name, if different from above", d.business_name || "");
-  let cls = CLASS_LABEL[d.tax_class];
-  if (d.tax_class === "llc") cls += " — tax classification: " + d.llc_class;
-  if (d.tax_class === "other") cls += " — " + d.other_class;
-  box("3a", "Federal tax classification", cls);
-  if (d.foreign_partners !== null) box("3b", "Has foreign partners, owners, or beneficiaries", d.foreign_partners ? "Yes (box checked)" : "No");
-  box("4", "Exemptions: exempt payee code / exemption from FATCA reporting code", (d.exempt_payee_code || "—") + "   /   " + (d.fatca_code || "—"));
-  box("5", "Address (number, street, and apt. or suite no.)", d.address_line);
-  box("6", "City, state, and ZIP code", d.city_state_zip);
-  box("", "Requester's name: VOS Logistics", "");
-  y += 14;
-
-  doc.setFillColor(31, 42, 26); doc.rect(M, y, W, 18, "F");
-  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
-  doc.text("Part I   Taxpayer Identification Number (TIN)", M + 6, y + 12.5); y += 18;
-  box("", d.tin_type === "ssn" ? "Social security number" : "Employer identification number", d.tin_formatted);
-  y += 14;
-
-  doc.setFillColor(31, 42, 26); doc.rect(M, y, W, 18, "F");
-  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
-  doc.text("Part II   Certification", M + 6, y + 12.5); y += 30;
-  text("Under penalties of perjury, I certify that:", 9.5, "bold");
-  const items = [
-    "1. The number shown on this form is my correct taxpayer identification number (or I am waiting for a number to be issued to me); and",
-    "2. I am not subject to backup withholding because (a) I am exempt from backup withholding, or (b) I have not been notified by the Internal Revenue Service (IRS) that I am subject to backup withholding as a result of a failure to report all interest or dividends, or (c) the IRS has notified me that I am no longer subject to backup withholding; and",
-    "3. I am a U.S. citizen or other U.S. person (defined in the instructions); and",
-    "4. The FATCA code(s) entered on this form (if any) indicating that I am exempt from FATCA reporting is correct."
-  ];
-  items.forEach((s, i) => {
-    const y0 = y;
-    text(s, 9);
-    if (i === 1 && d.backup_withholding) {
-      doc.setDrawColor(179, 38, 30); doc.setLineWidth(1.2);
-      for (let yy = y0 - 3; yy < y - 9; yy += 12.15) doc.line(M, yy, M + W, yy);
-    }
-  });
-  if (d.backup_withholding) text("Item 2 is crossed out: the signer certified that the IRS has notified them they are currently subject to backup withholding.", 8.5, "bold", [179, 38, 30]);
-  y += 6;
-  text("The Internal Revenue Service does not require your consent to any provision of this document other than the certifications required to avoid backup withholding.", 8, "normal", [90, 100, 85]);
-  y += 16;
-
-  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(20, 20, 20);
-  doc.text("Signature of U.S. person:", M, y + 30);
-  doc.addImage(d.signature_png, "PNG", M + 140, y, 220, 60);
-  doc.setDrawColor(120); doc.line(M + 140, y + 60, M + 370, y + 60);
-  doc.text("Date:", M + 390, y + 30);
-  doc.setFont("helvetica", "normal"); doc.text(d.signed_date, M + 425, y + 30);
-  y += 82;
-  text("Signed electronically through the VOS Logistics portal by the logged-in account holder, who checked a box certifying the statements above under penalties of perjury and agreeing that this is their legal signature. Signed " + d.signed_local + ". Submission ID " + d.submission_id + ".", 7.5, "normal", [90, 100, 85]);
-  return doc;
+  const out = await PDFDocument.create();
+  out.setTitle("Form W-9 – " + d.legal_name);
+  const [pg] = await out.copyPages(src, [0]);
+  out.addPage(pg);
+  const font = await out.embedFont(StandardFonts.Helvetica);
+  // Part II, item 2: crossed out if the IRS says they're subject to backup withholding
+  if (d.backup_withholding) [308, 298.3, 288.7].forEach((y, i) => pg.drawLine({ start: { x: 36, y }, end: { x: i === 2 ? 191 : 576, y }, thickness: 0.9, color: rgb(0.1, 0.1, 0.1) }));
+  // signature on the "Signature of U.S. person" line, and the date
+  const sig = await out.embedPng(d.signature.png);
+  const sc = Math.min(225 / d.signature.w, 21 / d.signature.h);
+  pg.drawImage(sig, { x: 124, y: 195, width: d.signature.w * sc, height: d.signature.h * sc });
+  pg.drawText(d.signed_date, { x: 406, y: 197, size: 10, font });
+  pg.drawText("Signed electronically in the VOS Logistics portal on " + d.signed_local + " by the logged-in account holder, who certified under penalties of perjury and agreed this is their legal signature. ID " + d.submission_id, { x: 36, y: 8, size: 5.5, font, color: rgb(0.35, 0.35, 0.35) });
+  return new Blob([await out.save()], { type: "application/pdf" });
 }
 
 // ---------- Login check ----------
@@ -371,13 +338,12 @@ $("w9Form").addEventListener("submit", async e => {
   try {
     const now = new Date();
     const sid = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
-    const pdf = buildPdf(Object.assign({}, d, {
-      foreign_partners: $("foreignBox").classList.contains("hidden") ? null : $("foreignPartners").checked,
-      tin_formatted: fmtTin(tin, t), signature_png: pad.toDataURL("image/png"), submission_id: sid,
+    const blob = await buildPdf(Object.assign({}, d, {
+      foreign_partners: $("foreignBox").classList.contains("hidden") ? false : $("foreignPartners").checked,
+      tin: tin, signature: trimmedSignature(), submission_id: sid,
       signed_local: now.toLocaleString("en-US", { timeZone: "America/Chicago" }) + " (Central)",
       signed_date: now.toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "2-digit", day: "2-digit", year: "numeric" })
     }));
-    const blob = pdf.output("blob");
     const path = currentUser.id + "/" + now.toISOString().slice(0, 10) + "_W9_" + sid.slice(0, 8) + ".pdf";
     const up = await supa.storage.from("w9s").upload(path, blob, { contentType: "application/pdf", upsert: false });
     if (up.error) throw up.error;
