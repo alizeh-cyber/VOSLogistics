@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VOS Logistics – Privacy Notice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/portal.css?v=20261205d">
+<script src="../assets/notices.js?v=20261205d"></script>
+</head>
+<body>
+<header class="topbar"><div class="wrap narrow">
+  <a class="brand" href="../">VOS Logistics<span>Privacy notice</span></a>
+</div></header>
+<main class="wrap narrow">
+  <div class="card privacy-doc">
+    <div class="eyebrow">For applicants and contractors</div>
+    <h1>Privacy notice</h1>
+    <div id="privacyText"></div>
+  </div>
+  <div class="card privacy-doc">
+    <h2>Consent to electronic records and signatures</h2>
+    <p class="small muted">Associates accept this in the portal before signing anything. The text is below for reference.</p>
+    <div id="esignText"></div>
+  </div>
+</main>
+<footer><div class="wrap narrow">© 2026 VOS Logistics · Austin, Texas · <a href="../portal/">Associate portal</a></div></footer>
+<script>
+  document.getElementById("privacyText").innerHTML = VOS_NOTICES.privacyHtml;
+  document.getElementById("esignText").innerHTML = VOS_NOTICES.esignHtml;
+</script>
+</body>
+</html>

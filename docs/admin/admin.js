@@ -75,7 +75,8 @@
       sb.rpc("admin_pending_matches"),
       sb.from("id_documents").select("*"),
       sb.from("w9_forms").select("user_id,form_rev,legal_name,business_name,tax_class,tin_type,tin_last4,backup_withholding,pdf_path,signed_at,encrypted"),
-      sb.from("vault_keys").select("id,created_at,updated_at").maybeSingle()
+      sb.from("vault_keys").select("id,created_at,updated_at").maybeSingle(),
+      sb.from("consents").select("user_id,kind,version,accepted_at")
     ]);
     var admins = (r[5].data || []).map(function (x) { return x.user_id; });
     data.apps = r[0].data || [];
@@ -90,6 +91,7 @@
     data.ids = {}; (r[9].data || []).forEach(function (d) { data.ids[d.user_id] = d; });
     data.w9 = {}; (r[10].data || []).forEach(function (d) { data.w9[d.user_id] = d; });
     data.vault = r[11].data || null;
+    data.consents = {}; (r[12].data || []).forEach(function (c) { (data.consents[c.user_id] = data.consents[c.user_id] || {})[c.kind + "@" + c.version] = c.accepted_at; });
   }
   function planLabel(code) { var p = data.plans.filter(function (x) { return x.code === code; })[0]; return p ? p.label : (code || "—"); }
   function planOptions(sel) { return data.plans.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === sel ? " selected" : "") + ">" + esc(p.label) + "</option>"; }).join(""); }
@@ -523,7 +525,7 @@
             : '<p class="small" style="margin:0">Not signed yet. They\'ll be asked to sign when they log in.</p>') +
             '<div class="toolbar" style="margin:10px 0 0;gap:6px">' + idButtons(a.user_id) + "</div>" +
             (data.ids[a.user_id] ? '<p class="tiny" style="margin-top:4px">ID uploaded ' + esc(fmtDate(data.ids[a.user_id].uploaded_at)) + "</p>" : "") +
-            '<div class="toolbar" style="margin:10px 0 0;gap:6px">' + w9Button(a.user_id) + "</div>" + w9Line(a.user_id) + "</div>" +
+            '<div class="toolbar" style="margin:10px 0 0;gap:6px">' + w9Button(a.user_id) + "</div>" + w9Line(a.user_id) + consentLine(a.user_id) + "</div>" +
           '<div class="rsec"><h4>Activity</h4>' + (act
             ? '<div class="ract"><div><b>' + act.up + '</b><span>upcoming shift' + (act.up === 1 ? "" : "s") + '</span></div><div><b>' + act.tasks + '</b><span>tasks on payroll</span></div><div><b>' + (act.last ? esc(fmtDate(act.last + "T12:00:00")) : "—") + "</b><span>last week worked</span></div></div>"
             : '<p class="tiny">Loading…</p>') + "</div>" +
@@ -1164,6 +1166,14 @@
     var d = uid && data.w9 && data.w9[uid];
     if (!d) return '<span class="badge amber">No W-9 yet</span>';
     return '<button class="btn ghost sm" data-w9="' + esc(d.pdf_path) + '" data-n="' + esc(d.legal_name) + '">Download W-9</button>';
+  }
+  function consentLine(uid) {
+    var c = data.consents[uid] || {}, N = VOS_NOTICES;
+    function one(label, k, v) {
+      var t = c[k + "@" + v];
+      return label + ": " + (t ? "accepted " + esc(fmtDate(t)) : '<b class="warnt">not yet</b>');
+    }
+    return '<p class="tiny" style="margin-top:8px">' + one("E-sign consent", "esign", N.ESIGN_VERSION) + " · " + one("Privacy notice", "privacy", N.PRIVACY_VERSION) + "</p>";
   }
   function w9Line(uid) {
     var d = uid && data.w9 && data.w9[uid];

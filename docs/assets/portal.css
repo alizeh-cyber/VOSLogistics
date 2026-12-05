@@ -439,3 +439,14 @@ details.rperson[open] > summary::after { transform:rotate(90deg); }
 .tt-tip { position:absolute; width:180px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px; line-height:1.4; box-shadow:0 6px 20px rgba(20,24,29,.12); pointer-events:none; }
 .tt-table { margin-top:10px; }
 .tt-table summary { cursor:pointer; color:var(--accent); font-weight:600; }
+
+/* E-sign consent + privacy notice */
+label.check { display:flex; gap:10px; align-items:flex-start; margin-top:16px; font-size:14.5px; font-weight:600; cursor:pointer; }
+label.check input { width:20px; height:20px; margin-top:1px; flex:none; }
+.notice-doc { font-size:14.5px; line-height:1.55; }
+.notice-doc ul, .privacy-doc ul { padding-left:20px; margin:8px 0; }
+.notice-doc li, .privacy-doc li { margin:4px 0; }
+.notice-doc h3, .privacy-doc h3 { font-size:16px; margin:18px 0 6px; }
+.notice-doc details > summary { cursor:pointer; font-weight:600; color:var(--accent); margin:6px 0; }
+.notice-body { border-left:3px solid var(--line); padding-left:12px; margin-top:8px; }
+.privacy-doc { line-height:1.6; }

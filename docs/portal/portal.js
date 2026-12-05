@@ -6,7 +6,7 @@
   var app = $("app"), who = $("who");
 
   var isAdmin = false;
-  var session = null, me = null, waiver = null, w9 = null, settings = null, SLOTS = [], rows = {};
+  var session = null, me = null, consents = null, waiver = null, w9 = null, settings = null, SLOTS = [], rows = {};
   var week = 0, day = (new Date().getDay() + 6) % 7, recovering = false, live = null, timer = null;
 
   var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -132,6 +132,8 @@
     if (me.status === "pending") { showPending(); return; }
     var w = await sb.from("waiver_signatures").select("id,signed_at,pdf_path,waiver_version,pay_plan,pdf_encrypted").eq("user_id", me.user_id).order("signed_at", { ascending: false }).limit(1);
     waiver = (w.data && w.data[0]) || null;
+    var cons = consents = await VOS_NOTICES.missing(sb, me.user_id);
+    if (cons.missing.length) { showConsents(cons.missing); return; }
     if (!waiver) { showNeedWaiver(false); return; }
     if (waiver.pay_plan !== me.pay_plan) { showNeedWaiver(true); return; }
     if (waiver.waiver_version !== VOS.AGREEMENT_VERSION) { showNeedWaiver("version"); return; }
@@ -180,6 +182,39 @@
       "<p>Thanks, " + esc(me.full_name.split(" ")[0]) + ". Your account is waiting for VOS to approve it. Once it's approved, you'll sign your contractor agreement and can start picking shifts.</p>" +
       '<button class="btn ghost sm" id="recheck">Check again</button></div>' + profileCard();
     $("recheck").onclick = route; bindProfile();
+  }
+
+  // Electronic records consent + privacy notice. Each is accepted once per version; a new version asks again,
+  // without re-signing the agreement or W-9.
+  function showConsents(missing) {
+    var N = VOS_NOTICES, both = missing.length === 2, isNew = !waiver;
+    var h = '<div class="card warn"><div class="eyebrow">' + (isNew ? "Before you sign" : "Quick review") + "</div>" +
+      "<h1>" + (both ? "Two quick agreements" : missing[0] === "esign" ? "Signing electronically" : "Our privacy notice") + "</h1>" +
+      "<p>" + (isNew ? "Before you sign your contractor documents, please review " + (both ? "these" : "this") + "."
+        : "VOS added " + (both ? "these notices" : "this notice") + " to stay compliant. You don't need to re-sign anything else. It takes about a minute.") + "</p></div>";
+    if (missing.indexOf("esign") >= 0)
+      h += '<div class="card notice-doc"><h2>Consent to electronic records and signatures</h2>' + N.esignHtml +
+        '<label class="check"><input type="checkbox" id="cEsign"> <span>I agree to sign and receive documents from VOS electronically.</span></label></div>';
+    if (missing.indexOf("privacy") >= 0)
+      h += '<div class="card notice-doc"><h2>Privacy notice</h2>' +
+        "<p>In short: VOS collects what it needs to hire you, pay you and meet tax and safety rules. We never sell your information. Your SSN, license number, ID photos and W-9 get extra encryption that only VOS administrators can open.</p>" +
+        '<details><summary>Read the full privacy notice</summary><div class="notice-body">' + N.privacyHtml + "</div></details>" +
+        '<p class="small muted">You can read it again any time at <a href="../privacy/" target="_blank" rel="noopener">the VOS privacy notice page</a>.</p>' +
+        '<label class="check"><input type="checkbox" id="cPriv"> <span>I have read the VOS privacy notice.</span></label></div>';
+    h += '<div class="card"><button class="btn" id="cGo">Continue</button><div class="error" id="cErr"></div></div>' + profileCard();
+    app.innerHTML = h; bindProfile();
+    $("cGo").onclick = async function () {
+      var err = $("cErr"); err.textContent = "";
+      if ($("cEsign") && !$("cEsign").checked) { err.textContent = "Please check the box to agree to signing electronically."; return; }
+      if ($("cPriv") && !$("cPriv").checked) { err.textContent = "Please check the box to confirm you read the privacy notice."; return; }
+      this.disabled = true;
+      var ua = navigator.userAgent.slice(0, 300), ins = missing.map(function (k) {
+        return { user_id: me.user_id, kind: k, version: k === "esign" ? N.ESIGN_VERSION : N.PRIVACY_VERSION, user_agent: ua };
+      });
+      var r = await sb.from("consents").insert(ins);
+      if (r.error && !/duplicate|unique/i.test(r.error.message)) { this.disabled = false; err.textContent = "Could not save. Please try again."; return; }
+      route();
+    };
   }
 
   function showNeedWaiver(updated) {
@@ -274,7 +309,12 @@
       '<div class="card" id="idCard"><h2>My ID</h2><p class="muted small">Loading…</p></div>' +
       '<div class="card"><h2>My W-9</h2><p class="small muted">Signed ' + esc(new Date(w9.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + " · " + (w9.tin_type === "ein" ? "EIN" : "SSN") + " ending in " + esc(w9.tin_last4) + ".</p>" +
       (w9.encrypted ? '<p class="small">🔒 Your W-9 is stored encrypted, so it can\'t be downloaded again here. You downloaded a copy when you signed; if you need another, ask VOS.</p><div class="toolbar" style="margin:0"><a class="btn ghost" href="../w9/">Update my W-9</a></div>'
-        : '<div class="toolbar" style="margin:0"><button class="btn ghost" id="dlW9">Download my W-9 (PDF)</button><a class="btn ghost" href="../w9/">Update my W-9</a></div>') + '<div class="error" id="w9Err"></div></div></section>';
+        : '<div class="toolbar" style="margin:0"><button class="btn ghost" id="dlW9">Download my W-9 (PDF)</button><a class="btn ghost" href="../w9/">Update my W-9</a></div>') + '<div class="error" id="w9Err"></div></div>' +
+      '<div class="card"><h2>Privacy and electronic signing</h2><p class="small muted">You agreed to sign and receive documents electronically on ' + esc(fmtDay(consents.esign.accepted_at)) +
+      " and reviewed the privacy notice on " + esc(fmtDay(consents.privacy.accepted_at)) + ".</p>" +
+      '<p class="small">You can ask VOS for a free paper copy of any document, or withdraw your consent to electronic signing, by contacting your VOS lead.</p>' +
+      '<a class="btn ghost" href="../privacy/" target="_blank" rel="noopener">Read the privacy notice</a></div></section>';
+  function fmtDay(t) { return new Date(t).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); }
     function showPane(name) {
       if (name === "earnings") loadEarnings();
       if (!TABS.some(function (t) { return t[0] === name; })) name = "schedule";

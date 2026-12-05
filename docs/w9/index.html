@@ -7,8 +7,9 @@
 <meta name="robots" content="noindex">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<script src="../assets/config.js?v=20261205c"></script>
-<script src="../assets/vault.js?v=20261205c"></script>
+<script src="../assets/config.js?v=20261205d"></script>
+<script src="../assets/vault.js?v=20261205d"></script>
+<script src="../assets/notices.js?v=20261205d"></script>
 <style>
   :root { --lime:#5A9E1B; --dark:#1F2A1A; --light:#EEF6E4; --line:#C9DDB5; --err:#B3261E; }
   * { box-sizing:border-box; }
@@ -166,6 +167,7 @@
     <p style="margin-top:18px"><a href="../portal/">Go to my dashboard</a></p>
   </div>
 </main>
+<p style="text-align:center;font-size:13px;color:#6b7280;margin:24px 0">© 2026 VOS Logistics · <a href="../privacy/">Privacy notice</a></p>
 
 <script>
 const SUPABASE_URL = "https://xzlnzldolzqlhbqfgjeh.supabase.co";
@@ -265,12 +267,14 @@ async function buildPdf(d) {
   const sc = Math.min(225 / d.signature.w, 21 / d.signature.h);
   pg.drawImage(sig, { x: 124, y: 195, width: d.signature.w * sc, height: d.signature.h * sc });
   pg.drawText(d.signed_date, { x: 406, y: 197, size: 10, font });
-  pg.drawText("Signed electronically in the VOS Logistics portal on " + d.signed_local + " by the logged-in account holder, who certified under penalties of perjury and agreed this is their legal signature. ID " + d.submission_id, { x: 36, y: 8, size: 5.5, font, color: rgb(0.35, 0.35, 0.35) });
+  const grey = { size: 5.5, font, color: rgb(0.35, 0.35, 0.35) };
+  pg.drawText("Signed electronically in the VOS Logistics portal on " + d.signed_local + " by the logged-in account holder, who certified under penalties of perjury and agreed this is their legal signature.", Object.assign({ x: 36, y: 14 }, grey));
+  pg.drawText("ID " + d.submission_id + ". Consented to electronic records and signatures on " + new Date(esignAt).toLocaleString("en-US", { timeZone: "America/Chicago" }) + " (Central)" + " (consent version " + window.VOS_NOTICES.ESIGN_VERSION + ").", Object.assign({ x: 36, y: 7 }, grey));
   return new Blob([await out.save()], { type: "application/pdf" });
 }
 
 // ---------- Login check ----------
-let currentUser = null;
+let currentUser = null, esignAt = null;
 const gateBtn = '<p style="margin-top:12px"><a href="../portal/" style="display:inline-block;padding:12px 18px;background:var(--lime);color:#fff;border-radius:8px;text-decoration:none;font-weight:700">Go to the VOS portal</a></p>';
 function splitAddress(a) {
   const p = (a || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -286,6 +290,11 @@ supa.auth.getSession().then(async ({ data }) => {
   if (!a || a.status !== "approved") { note.innerHTML = "<b>Your account isn't approved yet.</b><br>Once VOS approves your account, you can fill out your W-9 here." + gateBtn; return; }
   try { await window.VosVault.publicKey(supa); }
   catch (e) { note.innerHTML = "<b>Secure storage is being set up.</b><br>VOS is finishing the encrypted storage for tax forms. Please try again a little later, or text your lead." + gateBtn; return; }
+  const cons = await window.VOS_NOTICES.missing(supa, u.id);
+  if (cons.missing.indexOf("esign") >= 0 || cons.missing.indexOf("privacy") >= 0) {
+    note.innerHTML = "<b>One quick step first.</b><br>Please open your VOS portal and agree to sign documents electronically and review our privacy notice. Then come back here." + gateBtn; return;
+  }
+  esignAt = cons.esign.accepted_at;
   currentUser = u;
   const [prev, wv] = await Promise.all([
     supa.from("w9_forms").select("*").eq("user_id", u.id).maybeSingle(),

@@ -7,9 +7,10 @@
 <meta name="robots" content="noindex">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="../assets/config.js?v=20261205c"></script>
-<script src="../assets/vault.js?v=20261205c"></script>
-<script src="../assets/id-upload.js?v=20261205c"></script>
+<script src="../assets/config.js?v=20261205d"></script>
+<script src="../assets/vault.js?v=20261205d"></script>
+<script src="../assets/notices.js?v=20261205d"></script>
+<script src="../assets/id-upload.js?v=20261205d"></script>
 <style>
   .idup { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .idbox { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:120px; border:1.5px dashed #9DB38A; border-radius:8px; background:#FCFDFB; cursor:pointer; text-align:center; padding:10px; font-weight:600; font-size:14px; margin:0; color:var(--dark); position:relative; overflow:hidden; }
@@ -131,6 +132,7 @@
     <p id="portalNext" class="hidden" style="margin-top:18px"><a href="../portal/">Go to my dashboard to pick shifts</a></p>
   </div>
 </main>
+<p style="text-align:center;font-size:13px;color:#6b7280;margin:24px 0">© 2026 VOS Logistics · <a href="../privacy/">Privacy notice</a></p>
 
 <script>
 // ===== SETTINGS: paste your Supabase anon key (same one the shift sign-up page uses) =====
@@ -351,7 +353,7 @@ function buildPdf(d) {
   doc.addImage(d.signature_png, "PNG", M + 150, y - 14, 220, 70);
   y += 66; doc.line(M + 150, y, M + 370, y); y += 22;
   doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90, 100, 85);
-  text(`This signature applies to both the Independent Contractor Agreement and the Liability Waiver above. Signed electronically. The signer checked a box agreeing that this is their legal signature. Waiver version ${VERSION}. Submission ID ${d.submission_id}.`, 8);
+  text(`This signature applies to both the Independent Contractor Agreement and the Liability Waiver above. Signed electronically. The signer checked a box agreeing that this is their legal signature. Waiver version ${VERSION}. Submission ID ${d.submission_id}. The signer consented to electronic records and signatures on ${new Date(esignAt).toLocaleString("en-US", { timeZone: "America/Chicago" }) + " (Central)"} (consent version ${window.VOS_NOTICES.ESIGN_VERSION}).`, 8);
   return doc;
 }
 
@@ -378,7 +380,7 @@ idPreview($("idFront"), $("idFrontBox"), "Front");
 idPreview($("idBack"), $("idBackBox"), "Back");
 
 // Signing requires a logged-in, approved VOS portal account: the agreement shows that person's own pay plan.
-let currentUser = null, payPlan = null;
+let currentUser = null, payPlan = null, esignAt = null;
 function gate(html) {
   $("waiverForm").classList.add("hidden");
   $("waiverText").parentElement.classList.add("hidden");
@@ -401,6 +403,11 @@ supa.auth.getSession().then(async ({ data }) => {
   if (!plan) { gate("<b>Your pay details aren't set up yet.</b><br>Please contact your VOS lead." + gateBtn); return; }
   try { await window.VosVault.publicKey(supa); }
   catch (e) { gate("<b>Secure storage is being set up.</b><br>VOS is finishing the encrypted storage for ID numbers. Please try again a little later, or text your lead." + gateBtn); return; }
+  const cons = await window.VOS_NOTICES.missing(supa, u.id);
+  if (cons.missing.indexOf("esign") >= 0 || cons.missing.indexOf("privacy") >= 0) {
+    gate("<b>One quick step first.</b><br>Please open your VOS portal and agree to sign documents electronically and review our privacy notice. Then come back here to sign." + gateBtn); return;
+  }
+  esignAt = cons.esign.accepted_at;
   currentUser = u; payPlan = plan;
   const idDoc = await supa.from("id_documents").select("uploaded_at").eq("user_id", u.id).maybeSingle();
   if (idDoc.data) {
