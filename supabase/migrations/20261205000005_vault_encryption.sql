@@ -114,3 +114,19 @@ revoke execute on function public.admin_vault_store_w9(uuid, text) from public, 
 grant execute on function public.admin_vault_store_waiver(uuid, text, text, text) to authenticated;
 grant execute on function public.admin_vault_store_id(uuid, text, text) to authenticated;
 grant execute on function public.admin_vault_store_w9(uuid, text) to authenticated;
+
+-- The check above must see the vault even when an associate (who can't read vault_keys) is saving.
+create or replace function public.vault_require_encrypted()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.vault_keys) then return new; end if;
+  if tg_table_name = 'waiver_signatures' then
+    if new.id_number_enc is null or new.id_number !~ '^\*{4}' or new.id_number ~ '[0-9]{5}' then
+      raise exception 'ID number must be encrypted';
+    end if;
+  elsif not new.encrypted then
+    raise exception 'File must be encrypted';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.vault_require_encrypted() from public, anon, authenticated;

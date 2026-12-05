@@ -1209,7 +1209,7 @@
       var o = $("vcOld").value, n1 = $("vcNew").value, n2 = $("vcNew2").value, err = $("vcErr"); err.className = "error"; err.textContent = "";
       if (n1.length < 12) { err.textContent = "Use at least 12 characters."; return; }
       if (n1 !== n2) { err.textContent = "The new passphrases don't match."; return; }
-      try { await VosVault.changePassphrase(sb, o, n1); await loadAll(); err.className = "notice"; err.textContent = "Passphrase changed. Tell Jeff the new one."; }
+      try { await VosVault.changePassphrase(sb, o, n1); await loadAll(); draw(); var ok = $("vcErr"); ok.className = "notice"; ok.textContent = "Passphrase changed. Tell Jeff the new one."; }
       catch (x) { err.textContent = x && x.code === "wrong_passphrase" ? "The current passphrase isn't right." : "Could not change it. Please try again."; }
     };
   }
