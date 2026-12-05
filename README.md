@@ -6,6 +6,7 @@ The website (https://alizeh-cyber.github.io/VOSLogistics/) is published by GitHu
 |---|---|---|
 | `/` (also `/jobs`) | Job posting + application (Google JobPosting data, emails every applicant) | Everyone |
 | `/sign/` | Independent Contractor Agreement + Liability Waiver signing | Everyone (links to the associate's account when logged in) |
+| `/w9/` | Form W-9 (substitute). Full SSN/EIN is stored only in the signed PDF in the private `w9s` bucket; the `w9_forms` table keeps the last 4 digits | Logged-in associates; admins download from Associates and Waivers |
 | `/portal/` (also `/shifts`) | Associate portal: schedule, my shifts, earnings, refer a friend, my account | Approved associates |
 | `/admin/` | Applications, associates/roster, team list, payroll (upload Lime weekly PDF), referrals, schedule, waivers, shift settings | Admins only |
 

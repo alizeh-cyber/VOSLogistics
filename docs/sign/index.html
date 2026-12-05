@@ -468,6 +468,8 @@ $("waiverForm").addEventListener("submit", async e => {
     $("formView").classList.add("hidden");
     $("doneView").classList.remove("hidden");
     $("portalNext").classList.remove("hidden");
+    const hasW9 = await supa.from("w9_forms").select("user_id").eq("user_id", currentUser.id).maybeSingle();
+    if (!hasW9.data) $("portalNext").innerHTML = '<b>One more step:</b> VOS also needs a W-9 from you for taxes.<br><a href="../w9/">Next: fill out my W-9</a>';
     window.scrollTo(0, 0);
   } catch (err) {
     console.error(err);

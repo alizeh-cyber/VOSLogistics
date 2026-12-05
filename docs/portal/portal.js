@@ -6,7 +6,7 @@
   var app = $("app"), who = $("who");
 
   var isAdmin = false;
-  var session = null, me = null, waiver = null, settings = null, SLOTS = [], rows = {};
+  var session = null, me = null, waiver = null, w9 = null, settings = null, SLOTS = [], rows = {};
   var week = 0, day = (new Date().getDay() + 6) % 7, recovering = false, live = null, timer = null;
 
   var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -134,6 +134,9 @@
     waiver = (w.data && w.data[0]) || null;
     if (!waiver) { showNeedWaiver(false); return; }
     if (waiver.pay_plan !== me.pay_plan) { showNeedWaiver(true); return; }
+    var t = await sb.from("w9_forms").select("signed_at,tin_type,tin_last4,pdf_path").eq("user_id", me.user_id).maybeSingle();
+    w9 = t.data || null;
+    if (!w9) { showNeedW9(); return; }
     showDashboard();
   }
 
@@ -185,6 +188,13 @@
       : '<div class="card ok"><div class="eyebrow">Step 2 of 2</div><h1>You\'re approved</h1>' +
       "<p>Before you can sign up for shifts, please read and sign the Independent Contractor Agreement and Liability Waiver. It takes about 5 minutes.</p>" +
       '<a class="btn" href="../sign/">Read and sign</a></div>' + profileCard();
+    bindProfile();
+  }
+
+  function showNeedW9() {
+    app.innerHTML = '<div class="card ok"><div class="eyebrow">Last step</div><h1>Fill out your W-9</h1>' +
+      "<p>The IRS requires VOS to have a W-9 from every contractor so we can send your 1099 at tax time. It takes about 3 minutes, and then you can pick shifts.</p>" +
+      '<a class="btn" href="../w9/">Fill out my W-9</a></div>' + profileCard();
     bindProfile();
   }
 
@@ -251,7 +261,9 @@
       '<section class="pane" data-pane="account">' + profileCard() +
       '<div class="card"><h2>My signed agreement</h2><p class="small muted">Signed ' + esc(new Date(waiver.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + ".</p>" +
       '<button class="btn ghost" id="dlWaiver">Download my signed copy (PDF)</button><div class="error" id="dlErr"></div></div>' +
-      '<div class="card" id="idCard"><h2>My ID</h2><p class="muted small">Loading…</p></div></section>';
+      '<div class="card" id="idCard"><h2>My ID</h2><p class="muted small">Loading…</p></div>' +
+      '<div class="card"><h2>My W-9</h2><p class="small muted">Signed ' + esc(new Date(w9.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + " · " + (w9.tin_type === "ein" ? "EIN" : "SSN") + " ending in " + esc(w9.tin_last4) + ".</p>" +
+      '<div class="toolbar" style="margin:0"><button class="btn ghost" id="dlW9">Download my W-9 (PDF)</button><a class="btn ghost" href="../w9/">Update my W-9</a></div><div class="error" id="w9Err"></div></div></section>';
     function showPane(name) {
       if (name === "earnings") loadEarnings();
       if (!TABS.some(function (t) { return t[0] === name; })) name = "schedule";
@@ -279,6 +291,13 @@
       $("dlErr").textContent = "";
       var r = await sb.storage.from("waivers").createSignedUrl(waiver.pdf_path, 120, { download: "VOS_Logistics_Agreement_and_Waiver.pdf" });
       if (r.error) { $("dlErr").textContent = "Could not get your PDF. Please try again."; return; }
+      location.href = r.data.signedUrl;
+    };
+
+    $("dlW9").onclick = async function () {
+      $("w9Err").textContent = "";
+      var r = await sb.storage.from("w9s").createSignedUrl(w9.pdf_path, 120, { download: "VOS_Logistics_W9.pdf" });
+      if (r.error) { $("w9Err").textContent = "Could not get your W-9. Please try again."; return; }
       location.href = r.data.signedUrl;
     };
 

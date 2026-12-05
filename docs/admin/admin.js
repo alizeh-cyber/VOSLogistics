@@ -73,7 +73,8 @@
       sb.from("pay_plans").select("*").order("sort"),
       sb.from("roster_invites").select("*").order("full_name"),
       sb.rpc("admin_pending_matches"),
-      sb.from("id_documents").select("*")
+      sb.from("id_documents").select("*"),
+      sb.from("w9_forms").select("user_id,legal_name,business_name,tax_class,tin_type,tin_last4,backup_withholding,pdf_path,signed_at")
     ]);
     var admins = (r[5].data || []).map(function (x) { return x.user_id; });
     data.apps = r[0].data || [];
@@ -86,6 +87,7 @@
     data.invites = r[7].data || [];
     data.matches = {}; (r[8].data || []).forEach(function (m) { data.matches[m.user_id] = m; });
     data.ids = {}; (r[9].data || []).forEach(function (d) { data.ids[d.user_id] = d; });
+    data.w9 = {}; (r[10].data || []).forEach(function (d) { data.w9[d.user_id] = d; });
   }
   function planLabel(code) { var p = data.plans.filter(function (x) { return x.code === code; })[0]; return p ? p.label : (code || "—"); }
   function planOptions(sel) { return data.plans.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === sel ? " selected" : "") + ">" + esc(p.label) + "</option>"; }).join(""); }
@@ -486,6 +488,7 @@
       var w = waiverFor(a.user_id), st = rosterState(a), m = data.matches[a.user_id] || {};
       var login = (m.login_email || a.email || "").toLowerCase();
       var tags = (st === "active" ? '<span class="badge green">Agreement signed</span>' : st === "needs" ? '<span class="badge amber">' + (w ? "Needs to re-sign" : "Needs to sign") + "</span>" : '<span class="badge red">Access removed</span>') +
+        (st === "active" && !data.w9[a.user_id] ? '<span class="badge amber">W-9 missing</span>' : "") +
         '<span class="badge">' + esc(planLabel(a.pay_plan)) + "</span>" + (isAdm(a) ? '<span class="badge blue">Admin</span>' : "");
       var act = rosterAct ? { up: rosterAct.up[a.user_id] || 0, tasks: rosterAct.tasks[login] || 0, last: rosterAct.lastWeek[login] } : null;
       html += '<details class="rperson" data-uid="' + a.user_id + '"' + (rosterOpen[a.user_id] ? " open" : "") + ">" +
@@ -505,11 +508,12 @@
               '<div><span>This month</span><b>' + money(e.month) + "</b><em>" + esc(e.monthName) + "</em></div>" +
               '<div><span>Year to date</span><b>' + money(e.ytd) + "</b><em>" + esc(e.year) + "</em></div></div></div>";
           })() +
-          '<div class="rsec"><h4>Agreement</h4>' + (w
+          '<div class="rsec"><h4>Documents</h4>' + (w
             ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">Signed under an older pay plan</b> on ' : "Signed ") + esc(fmtDate(w.signed_at)) + '</p>' + (w.home_address ? '<p class="small" style="margin:0 0 6px">Home address: ' + esc(w.home_address) + "</p>" : "") + '<button class="btn ghost sm" data-wpdf="' + esc(w.pdf_path) + '" data-n="' + esc(a.full_name) + '">Download signed PDF</button>'
             : '<p class="small" style="margin:0">Not signed yet. They\'ll be asked to sign when they log in.</p>') +
             '<div class="toolbar" style="margin:10px 0 0;gap:6px">' + idButtons(a.user_id) + "</div>" +
-            (data.ids[a.user_id] ? '<p class="tiny" style="margin-top:4px">ID uploaded ' + esc(fmtDate(data.ids[a.user_id].uploaded_at)) + "</p>" : "") + "</div>" +
+            (data.ids[a.user_id] ? '<p class="tiny" style="margin-top:4px">ID uploaded ' + esc(fmtDate(data.ids[a.user_id].uploaded_at)) + "</p>" : "") +
+            '<div class="toolbar" style="margin:10px 0 0;gap:6px">' + w9Button(a.user_id) + "</div>" + w9Line(a.user_id) + "</div>" +
           '<div class="rsec"><h4>Activity</h4>' + (act
             ? '<div class="ract"><div><b>' + act.up + '</b><span>upcoming shift' + (act.up === 1 ? "" : "s") + '</span></div><div><b>' + act.tasks + '</b><span>tasks on payroll</span></div><div><b>' + (act.last ? esc(fmtDate(act.last + "T12:00:00")) : "—") + "</b><span>last week worked</span></div></div>"
             : '<p class="tiny">Loading…</p>') + "</div>" +
@@ -974,13 +978,14 @@
     var rows = data.waivers.filter(function (w) { return !q || [w.full_name, w.phone, w.email, w.home_address, w.business_name].join(" ").toLowerCase().indexOf(q) >= 0; });
     $("wcount").textContent = rows.length + " of " + data.waivers.length;
     if (!rows.length) { $("wt").innerHTML = '<p class="muted">No waivers found.</p>'; return; }
-    $("wt").innerHTML = "<table><thead><tr><th>Signed</th><th>Name</th><th>Phone</th><th>Email</th><th>Home address</th><th>Version</th><th>Portal account</th><th>ID</th><th></th></tr></thead><tbody>" +
+    $("wt").innerHTML = "<table><thead><tr><th>Signed</th><th>Name</th><th>Phone</th><th>Email</th><th>Home address</th><th>Version</th><th>Portal account</th><th>ID</th><th>W-9</th><th></th></tr></thead><tbody>" +
       rows.map(function (w) {
         var a = w.user_id ? data.assoc.filter(function (x) { return x.user_id === w.user_id; })[0] : null;
         return "<tr><td>" + esc(fmtDateTime(w.signed_at)) + "</td><td><b>" + esc(w.full_name) + "</b></td><td>" + esc(w.phone) + "</td><td>" + esc(w.email) + "</td>" +
           '<td class="small">' + (w.home_address ? esc(w.home_address) : '<span class="muted">Not given</span>') + "</td>" +
           '<td class="small">' + esc(w.waiver_version.replace("waiver 2026-11-20 / ", "")) + "</td><td>" + (a ? esc(a.full_name) : '<span class="muted">Not linked</span>') + "</td>" +
           '<td><div class="toolbar" style="margin:0;gap:6px">' + (w.user_id ? idButtons(w.user_id) : '<span class="muted small">—</span>') + "</div></td>" +
+          '<td><div class="toolbar" style="margin:0;gap:6px">' + (w.user_id ? w9Button(w.user_id) : '<span class="muted small">—</span>') + "</div></td>" +
           '<td><button class="btn ghost sm" data-pdf="' + esc(w.pdf_path) + '" data-n="' + esc(w.full_name) + '">Download PDF</button></td></tr>';
       }).join("") + "</tbody></table>";
     $("wt").querySelectorAll("[data-pdf]").forEach(function (b) {
@@ -1052,6 +1057,27 @@
     return '<button class="btn ghost sm" data-idview="' + esc(d.front_path) + '">View ID front</button>' +
       (d.back_path ? '<button class="btn ghost sm" data-idview="' + esc(d.back_path) + '">View back</button>' : "");
   }
+  var TAXCLASS = { individual: "Individual / sole proprietor", c_corp: "C corporation", s_corp: "S corporation", partnership: "Partnership", trust_estate: "Trust / estate", llc: "LLC", other: "Other" };
+  function w9Button(uid) {
+    var d = uid && data.w9 && data.w9[uid];
+    if (!d) return '<span class="badge amber">No W-9 yet</span>';
+    return '<button class="btn ghost sm" data-w9="' + esc(d.pdf_path) + '" data-n="' + esc(d.legal_name) + '">Download W-9</button>';
+  }
+  function w9Line(uid) {
+    var d = uid && data.w9 && data.w9[uid];
+    if (!d) return "";
+    return '<p class="tiny" style="margin-top:4px">W-9 signed ' + esc(fmtDate(d.signed_at)) + " · " + esc(d.legal_name) + (d.business_name ? " (" + esc(d.business_name) + ")" : "") +
+      " · " + esc(TAXCLASS[d.tax_class] || d.tax_class) + " · " + (d.tin_type === "ein" ? "EIN" : "SSN") + " ending " + esc(d.tin_last4) +
+      (d.backup_withholding ? ' · <b class="warnt">Subject to backup withholding</b>' : "") + "</p>";
+  }
+  document.addEventListener("click", async function (e) {
+    var b = e.target.closest && e.target.closest("[data-w9]"); if (!b) return;
+    e.preventDefault();
+    var name = "VOS_W9_" + (b.dataset.n || "").replace(/[^a-z0-9]+/gi, "_") + ".pdf";
+    var r = await sb.storage.from("w9s").createSignedUrl(b.dataset.w9, 120, { download: name });
+    if (r.error) { alert("Could not get that W-9."); return; }
+    location.href = r.data.signedUrl;
+  });
   // Clicks on any "View ID" button anywhere in admin open a short-lived private link in a new tab.
   document.addEventListener("click", async function (e) {
     var b = e.target.closest && e.target.closest("[data-idview]"); if (!b) return;

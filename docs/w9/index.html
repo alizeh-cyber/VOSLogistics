@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOS Logistics – W-9 Tax Form</title>
+<meta name="robots" content="noindex">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+  :root { --lime:#5A9E1B; --dark:#1F2A1A; --light:#EEF6E4; --line:#C9DDB5; --err:#B3261E; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--dark); background:#F7F9F4; line-height:1.45; }
+  header { background:var(--dark); color:#fff; padding:18px 20px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:#C9E7A8; font-size:14px; }
+  main { max-width:760px; margin:0 auto; padding:18px 16px 60px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px; }
+  .card h2 { font-size:17px; margin:0 0 4px; }
+  .step { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--lime); margin-bottom:2px; }
+  .hint { font-size:13px; color:#5b6656; margin-top:5px; }
+  label { display:block; font-weight:600; font-size:14px; margin:14px 0 5px; }
+  input[type=text], input[type=password], select { width:100%; padding:11px 12px; font-size:16px; border:1px solid #B9C7AE; border-radius:8px; background:#fff; color:var(--dark); }
+  input:focus, select:focus { outline:2px solid var(--lime); border-color:var(--lime); }
+  .row { display:flex; gap:12px; } .row > div { flex:1; }
+  @media (max-width:520px) { .row { flex-direction:column; gap:0; } }
+  .seg { display:flex; gap:8px; margin-top:4px; }
+  .seg label { flex:1; margin:0; display:flex; align-items:center; justify-content:center; gap:8px; padding:11px 8px; border:1.5px solid #B9C7AE; border-radius:8px; cursor:pointer; font-size:15px; text-align:center; }
+  .seg input { width:18px; height:18px; margin:0; }
+  .seg label:has(input:checked) { border-color:var(--lime); background:var(--light); }
+  .tinwrap { position:relative; }
+  .tinwrap input { letter-spacing:.08em; padding-right:70px; }
+  .show { position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--lime); font-weight:600; cursor:pointer; font-size:14px; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:14.5px; font-weight:400; }
+  .check input { width:20px; height:20px; margin-top:2px; flex:none; }
+  .cert { font-size:13.5px; background:#FAFCF7; border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .cert ol { margin:6px 0 6px; padding-left:20px; }
+  .cert li { margin-bottom:4px; }
+  .cert .x { text-decoration:line-through; color:#8a8a8a; }
+  .lock { display:flex; gap:10px; align-items:flex-start; font-size:14px; background:var(--light); border-radius:8px; padding:10px 12px; margin-top:12px; }
+  canvas { width:100%; height:150px; border:1px dashed #9DB38A; border-radius:8px; background:#FCFDFB; touch-action:none; display:block; }
+  .small-btn { background:none; border:none; color:var(--lime); font-weight:600; padding:6px 0; cursor:pointer; font-size:14px; }
+  button.primary { width:100%; margin-top:18px; padding:14px; font-size:17px; font-weight:700; color:#fff; background:var(--lime); border:none; border-radius:8px; cursor:pointer; }
+  button.primary:disabled { background:#A9C98A; cursor:default; }
+  .error { color:var(--err); font-size:14px; margin-top:10px; min-height:1em; }
+  .done { text-align:center; }
+  .done h2 { color:var(--lime); }
+  .done a { display:inline-block; margin-top:10px; padding:12px 18px; background:var(--lime); color:#fff; border-radius:8px; text-decoration:none; font-weight:700; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>VOS Logistics</h1>
+  <p>Form W-9 · Taxpayer information</p>
+</header>
+<main>
+  <div class="card" id="acctNote" style="font-size:14.5px">Loading…</div>
+
+  <form id="w9Form" class="hidden" novalidate>
+    <div class="card">
+      <div class="step">Why we need this</div>
+      <p style="margin:4px 0 0;font-size:14.5px">VOS pays you as an independent contractor, so the IRS requires us to have a W-9 from you. We use it only to send you a <b>1099-NEC</b> at tax time showing what VOS paid you. It takes about 3 minutes.</p>
+      <div class="lock"><span>🔒</span><span>Your Social Security number is saved only inside your signed W-9, in private storage. Only the VOS owner and payroll manager can open it.</span></div>
+    </div>
+
+    <div class="card">
+      <div class="step">Step 1</div>
+      <h2>Your name</h2>
+      <label for="legalName">Name (exactly as shown on your income tax return)</label>
+      <input type="text" id="legalName" autocomplete="name" maxlength="120">
+      <label for="businessName">Business name, if different from above <span style="font-weight:400">(optional)</span></label>
+      <input type="text" id="businessName" maxlength="120">
+      <div class="hint">Most people leave this blank.</div>
+
+      <label for="taxClass">Federal tax classification</label>
+      <div class="hint" style="margin:-2px 0 6px">Most people choose "Individual / sole proprietor".</div>
+      <select id="taxClass">
+        <option value="individual" selected>Individual / sole proprietor</option>
+        <option value="llc">Limited liability company (LLC)</option>
+        <option value="c_corp">C corporation</option>
+        <option value="s_corp">S corporation</option>
+        <option value="partnership">Partnership</option>
+        <option value="trust_estate">Trust / estate</option>
+        <option value="other">Other</option>
+      </select>
+      <div id="llcBox" class="hidden">
+        <label for="llcClass">How is your LLC taxed?</label>
+        <select id="llcClass">
+          <option value="">Choose one</option>
+          <option value="C">C corporation (C)</option>
+          <option value="S">S corporation (S)</option>
+          <option value="P">Partnership (P)</option>
+        </select>
+        <div class="hint">If your LLC has one owner and isn't taxed as a corporation, choose "Individual / sole proprietor" above instead and put the LLC name in "Business name".</div>
+      </div>
+      <div id="otherBox" class="hidden">
+        <label for="otherClass">Describe your tax classification</label>
+        <input type="text" id="otherClass" maxlength="80">
+      </div>
+      <div id="foreignBox" class="hidden">
+        <label class="check"><input type="checkbox" id="foreignPartners"><span>My partnership, trust or LLC has foreign partners, owners or beneficiaries (line 3b).</span></label>
+      </div>
+      <div id="exemptBox" class="hidden">
+        <div class="row">
+          <div><label for="exemptPayee">Exempt payee code <span style="font-weight:400">(if any)</span></label><input type="text" id="exemptPayee" maxlength="4"></div>
+          <div><label for="fatca">FATCA exemption code <span style="font-weight:400">(if any)</span></label><input type="text" id="fatca" maxlength="4"></div>
+        </div>
+        <div class="hint">These only apply to certain businesses. Leave blank if you're not sure.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="step">Step 2</div>
+      <h2>Your mailing address</h2>
+      <div class="hint" style="margin-top:0">This is where your 1099 will be mailed.</div>
+      <label for="addr">Street address (number, street, and apt or suite)</label>
+      <input type="text" id="addr" autocomplete="street-address" maxlength="160">
+      <label for="csz">City, state and ZIP</label>
+      <input type="text" id="csz" maxlength="120" placeholder="Austin, TX 78701">
+    </div>
+
+    <div class="card">
+      <div class="step">Step 3</div>
+      <h2>Taxpayer identification number</h2>
+      <div class="seg" role="radiogroup">
+        <label><input type="radio" name="tinType" value="ssn" checked> Social Security number</label>
+        <label><input type="radio" name="tinType" value="ein"> Employer ID number (EIN)</label>
+      </div>
+      <div class="hint" id="tinHint">Use your SSN (or ITIN). Only use an EIN if you have a business that has one.</div>
+      <label for="tin" id="tinLabel">Social Security number</label>
+      <div class="tinwrap"><input type="password" id="tin" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="123-45-6789"><button type="button" class="show" data-for="tin">Show</button></div>
+      <label for="tin2">Type it again to confirm</label>
+      <div class="tinwrap"><input type="password" id="tin2" inputmode="numeric" autocomplete="off" maxlength="11"><button type="button" class="show" data-for="tin2">Show</button></div>
+    </div>
+
+    <div class="card">
+      <div class="step">Step 4</div>
+      <h2>Certify and sign</h2>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="backup"><span>The IRS has notified me that I am <b>currently subject to backup withholding</b>. <span class="hint" style="display:block;margin:2px 0 0">Almost everyone leaves this unchecked. Only check it if you got a letter from the IRS saying so.</span></span></label>
+      <div class="cert" style="margin-top:14px">
+        <b>Under penalties of perjury, I certify that:</b>
+        <ol>
+          <li>The number shown on this form is my correct taxpayer identification number (or I am waiting for a number to be issued to me); and</li>
+          <li id="item2">I am not subject to backup withholding because (a) I am exempt from backup withholding, or (b) I have not been notified by the Internal Revenue Service (IRS) that I am subject to backup withholding as a result of a failure to report all interest or dividends, or (c) the IRS has notified me that I am no longer subject to backup withholding; and</li>
+          <li>I am a U.S. citizen or other U.S. person; and</li>
+          <li>The FATCA code(s) entered on this form (if any) indicating that I am exempt from FATCA reporting is correct.</li>
+        </ol>
+        <div class="hint">The Internal Revenue Service does not require your consent to any provision of this document other than the certifications required to avoid backup withholding.</div>
+      </div>
+      <label>Signature (sign with your finger or mouse)</label>
+      <canvas id="sigPad"></canvas>
+      <button type="button" class="small-btn" id="clearSig">Clear signature</button>
+      <label class="check"><input type="checkbox" id="agree"><span>I certify the statements above under penalties of perjury, and I agree that my signature above is my legal signature on this Form W-9.</span></label>
+      <button type="submit" class="primary" id="submitBtn">Sign and submit W-9</button>
+      <div class="error" id="error"></div>
+    </div>
+  </form>
+
+  <div id="doneView" class="card done hidden">
+    <h2>Your W-9 is on file</h2>
+    <p>Thanks! VOS has your W-9. Download a copy for your records.</p>
+    <a id="downloadLink" href="#" download>Download my W-9 (PDF)</a>
+    <p style="margin-top:18px"><a href="../portal/">Go to my dashboard</a></p>
+  </div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://xzlnzldolzqlhbqfgjeh.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_NqaGDUXVR33CekpHZyntFg_f-i5FDGy";
+const FORM_REV = "Form W-9 (Rev. March 2024)";
+const CLASS_LABEL = { individual: "Individual/sole proprietor", c_corp: "C corporation", s_corp: "S corporation", partnership: "Partnership", trust_estate: "Trust/estate", llc: "Limited liability company", other: "Other" };
+
+const supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+const errBox = $("error");
+const digits = s => (s || "").replace(/\D/g, "");
+const tinType = () => document.querySelector('input[name="tinType"]:checked').value;
+const fmtTin = (d, t) => t === "ein" ? (d.length > 2 ? d.slice(0, 2) + "-" + d.slice(2, 9) : d)
+  : d.length > 5 ? d.slice(0, 3) + "-" + d.slice(3, 5) + "-" + d.slice(5, 9) : d.length > 3 ? d.slice(0, 3) + "-" + d.slice(3) : d;
+
+// ---------- Form behavior ----------
+function syncClass() {
+  const c = $("taxClass").value;
+  $("llcBox").classList.toggle("hidden", c !== "llc");
+  $("otherBox").classList.toggle("hidden", c !== "other");
+  $("exemptBox").classList.toggle("hidden", c === "individual");
+  $("foreignBox").classList.toggle("hidden", !(c === "partnership" || c === "trust_estate" || (c === "llc" && $("llcClass").value === "P")));
+}
+$("taxClass").onchange = syncClass; $("llcClass").onchange = syncClass;
+document.querySelectorAll('input[name="tinType"]').forEach(r => r.onchange = () => {
+  const ein = tinType() === "ein";
+  $("tinLabel").textContent = ein ? "Employer ID number (EIN)" : "Social Security number";
+  $("tin").placeholder = ein ? "12-3456789" : "123-45-6789";
+  $("tinHint").textContent = ein ? "Only use an EIN if the IRS issued one to your business." : "Use your SSN (or ITIN). Only use an EIN if you have a business that has one.";
+  ["tin", "tin2"].forEach(id => $(id).value = fmtTin(digits($(id).value), tinType()));
+});
+["tin", "tin2"].forEach(id => $(id).addEventListener("input", e => { e.target.value = fmtTin(digits(e.target.value).slice(0, 9), tinType()); }));
+document.querySelectorAll(".show").forEach(b => b.onclick = () => {
+  const i = $(b.dataset.for), hide = i.type === "text";
+  i.type = hide ? "password" : "text"; b.textContent = hide ? "Show" : "Hide";
+});
+$("backup").onchange = () => $("item2").classList.toggle("x", $("backup").checked);
+
+// ---------- Signature pad ----------
+const pad = $("sigPad"), ctx = pad.getContext("2d");
+let drawing = false, hasInk = false;
+function sizePad() {
+  const r = pad.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  pad.width = r.width * d; pad.height = r.height * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#111";
+  hasInk = false;
+}
+function pos(e) { const r = pad.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+pad.addEventListener("pointerdown", e => { drawing = true; pad.setPointerCapture(e.pointerId); const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+pad.addEventListener("pointermove", e => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); hasInk = true; });
+["pointerup", "pointercancel", "pointerleave"].forEach(t => pad.addEventListener(t, () => drawing = false));
+$("clearSig").onclick = () => { ctx.clearRect(0, 0, pad.width, pad.height); hasInk = false; };
+
+// ---------- PDF (substitute Form W-9) ----------
+function buildPdf(d) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "pt", format: "letter" });
+  const M = 50, W = 612 - 2 * M;
+  let y = 54;
+  const text = (s, size, style, color) => {
+    doc.setFont("helvetica", style || "normal"); doc.setFontSize(size || 10);
+    doc.setTextColor.apply(doc, color || [31, 42, 26]);
+    doc.splitTextToSize(s, W).forEach(l => { doc.text(l, M, y); y += size * 1.35; });
+  };
+  const box = (num, label, value) => {
+    doc.setDrawColor(150); doc.setLineWidth(0.6);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(90, 100, 85);
+    doc.text((num ? num + "  " : "") + label, M + 4, y + 9);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(20, 20, 20);
+    const lines = doc.splitTextToSize(value || " ", W - 10);
+    lines.forEach((l, i) => doc.text(l, M + 4, y + 23 + i * 13));
+    const h = 30 + (lines.length - 1) * 13;
+    doc.rect(M, y, W, h); y += h;
+  };
+
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(20, 20, 20);
+  doc.text("Form W-9", M, y);
+  doc.setFontSize(12); doc.text("Request for Taxpayer Identification Number and Certification", M + 100, y - 2);
+  y += 14;
+  text("Substitute " + FORM_REV + " · Department of the Treasury, Internal Revenue Service · Completed electronically for VOS Logistics (Austin, Texas)", 8, "normal", [90, 100, 85]);
+  y += 8;
+
+  box("1", "Name of entity/individual (as shown on your income tax return)", d.legal_name);
+  box("2", "Business name/disregarded entity name, if different from above", d.business_name || "");
+  let cls = CLASS_LABEL[d.tax_class];
+  if (d.tax_class === "llc") cls += " — tax classification: " + d.llc_class;
+  if (d.tax_class === "other") cls += " — " + d.other_class;
+  box("3a", "Federal tax classification", cls);
+  if (d.foreign_partners !== null) box("3b", "Has foreign partners, owners, or beneficiaries", d.foreign_partners ? "Yes (box checked)" : "No");
+  box("4", "Exemptions: exempt payee code / exemption from FATCA reporting code", (d.exempt_payee_code || "—") + "   /   " + (d.fatca_code || "—"));
+  box("5", "Address (number, street, and apt. or suite no.)", d.address_line);
+  box("6", "City, state, and ZIP code", d.city_state_zip);
+  box("", "Requester's name: VOS Logistics", "");
+  y += 14;
+
+  doc.setFillColor(31, 42, 26); doc.rect(M, y, W, 18, "F");
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+  doc.text("Part I   Taxpayer Identification Number (TIN)", M + 6, y + 12.5); y += 18;
+  box("", d.tin_type === "ssn" ? "Social security number" : "Employer identification number", d.tin_formatted);
+  y += 14;
+
+  doc.setFillColor(31, 42, 26); doc.rect(M, y, W, 18, "F");
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+  doc.text("Part II   Certification", M + 6, y + 12.5); y += 30;
+  text("Under penalties of perjury, I certify that:", 9.5, "bold");
+  const items = [
+    "1. The number shown on this form is my correct taxpayer identification number (or I am waiting for a number to be issued to me); and",
+    "2. I am not subject to backup withholding because (a) I am exempt from backup withholding, or (b) I have not been notified by the Internal Revenue Service (IRS) that I am subject to backup withholding as a result of a failure to report all interest or dividends, or (c) the IRS has notified me that I am no longer subject to backup withholding; and",
+    "3. I am a U.S. citizen or other U.S. person (defined in the instructions); and",
+    "4. The FATCA code(s) entered on this form (if any) indicating that I am exempt from FATCA reporting is correct."
+  ];
+  items.forEach((s, i) => {
+    const y0 = y;
+    text(s, 9);
+    if (i === 1 && d.backup_withholding) {
+      doc.setDrawColor(179, 38, 30); doc.setLineWidth(1.2);
+      for (let yy = y0 - 3; yy < y - 9; yy += 12.15) doc.line(M, yy, M + W, yy);
+    }
+  });
+  if (d.backup_withholding) text("Item 2 is crossed out: the signer certified that the IRS has notified them they are currently subject to backup withholding.", 8.5, "bold", [179, 38, 30]);
+  y += 6;
+  text("The Internal Revenue Service does not require your consent to any provision of this document other than the certifications required to avoid backup withholding.", 8, "normal", [90, 100, 85]);
+  y += 16;
+
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(20, 20, 20);
+  doc.text("Signature of U.S. person:", M, y + 30);
+  doc.addImage(d.signature_png, "PNG", M + 140, y, 220, 60);
+  doc.setDrawColor(120); doc.line(M + 140, y + 60, M + 370, y + 60);
+  doc.text("Date:", M + 390, y + 30);
+  doc.setFont("helvetica", "normal"); doc.text(d.signed_date, M + 425, y + 30);
+  y += 82;
+  text("Signed electronically through the VOS Logistics portal by the logged-in account holder, who checked a box certifying the statements above under penalties of perjury and agreeing that this is their legal signature. Signed " + d.signed_local + ". Submission ID " + d.submission_id + ".", 7.5, "normal", [90, 100, 85]);
+  return doc;
+}
+
+// ---------- Login check ----------
+let currentUser = null;
+const gateBtn = '<p style="margin-top:12px"><a href="../portal/" style="display:inline-block;padding:12px 18px;background:var(--lime);color:#fff;border-radius:8px;text-decoration:none;font-weight:700">Go to the VOS portal</a></p>';
+function splitAddress(a) {
+  const p = (a || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (p.length >= 3) return [p.slice(0, -2).join(", "), p.slice(-2).join(", ")];
+  if (p.length === 2) return [p[0], p[1]];
+  return [p[0] || "", ""];
+}
+supa.auth.getSession().then(async ({ data }) => {
+  const u = data && data.session && data.session.user;
+  const note = $("acctNote");
+  if (!u || u.is_anonymous) { note.innerHTML = "<b>Please log in first.</b><br>Your W-9 is saved to your VOS portal account." + gateBtn; return; }
+  const { data: a } = await supa.from("associates").select("full_name,status").eq("user_id", u.id).maybeSingle();
+  if (!a || a.status !== "approved") { note.innerHTML = "<b>Your account isn't approved yet.</b><br>Once VOS approves your account, you can fill out your W-9 here." + gateBtn; return; }
+  currentUser = u;
+  const [prev, wv] = await Promise.all([
+    supa.from("w9_forms").select("*").eq("user_id", u.id).maybeSingle(),
+    supa.from("waiver_signatures").select("home_address").eq("user_id", u.id).not("home_address", "is", null).order("signed_at", { ascending: false }).limit(1)
+  ]);
+  const p = prev.data;
+  if (p) {
+    note.innerHTML = "<b>You already have a W-9 on file</b> (signed " + new Date(p.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) + "). You only need to fill it out again if your name, address or tax number changed." + '<p style="margin:10px 0 0"><a href="../portal/">Back to my dashboard</a></p>';
+    $("legalName").value = p.legal_name; $("businessName").value = p.business_name || "";
+    $("taxClass").value = p.tax_class; $("llcClass").value = p.llc_class || ""; $("otherClass").value = p.other_class || "";
+    $("exemptPayee").value = p.exempt_payee_code || ""; $("fatca").value = p.fatca_code || "";
+    $("addr").value = p.address_line; $("csz").value = p.city_state_zip;
+    document.querySelector('input[name="tinType"][value="' + p.tin_type + '"]').click();
+  } else {
+    note.textContent = "Filling out as " + a.full_name + ". Your W-9 will be saved to your VOS portal account.";
+    $("legalName").value = a.full_name || "";
+    const home = wv.data && wv.data[0] && wv.data[0].home_address;
+    if (home) { const [s, c] = splitAddress(home); $("addr").value = s; $("csz").value = c; }
+  }
+  syncClass();
+  $("w9Form").classList.remove("hidden");
+  sizePad();
+});
+
+// ---------- Submit ----------
+$("w9Form").addEventListener("submit", async e => {
+  e.preventDefault();
+  errBox.textContent = "";
+  const v = id => $(id).value.trim().replace(/\s+/g, " ");
+  const t = tinType(), tin = digits($("tin").value);
+  const d = {
+    legal_name: v("legalName"), business_name: v("businessName") || null, tax_class: $("taxClass").value,
+    llc_class: $("taxClass").value === "llc" ? $("llcClass").value : null,
+    other_class: $("taxClass").value === "other" ? v("otherClass") : null,
+    exempt_payee_code: $("taxClass").value !== "individual" ? (v("exemptPayee") || null) : null,
+    fatca_code: $("taxClass").value !== "individual" ? (v("fatca") || null) : null,
+    address_line: v("addr"), city_state_zip: v("csz"),
+    tin_type: t, tin_last4: tin.slice(-4), backup_withholding: $("backup").checked
+  };
+  const fail = m => { errBox.textContent = m; return; };
+  if (d.legal_name.length < 2) return fail("Please enter your name as shown on your tax return.");
+  if (d.tax_class === "llc" && !d.llc_class) return fail("Please choose how your LLC is taxed.");
+  if (d.tax_class === "other" && !d.other_class) return fail("Please describe your tax classification.");
+  if (d.address_line.length < 4 || !/\d/.test(d.address_line)) return fail("Please enter your street address.");
+  if (!/\d{5}/.test(d.city_state_zip) || d.city_state_zip.length < 8) return fail("Please enter your city, state and ZIP code.");
+  if (tin.length !== 9 || /^(\d)\1{8}$/.test(tin)) return fail(t === "ssn" ? "Please enter your full 9-digit Social Security number." : "Please enter your full 9-digit EIN.");
+  if (t === "ssn" && (/^(000|666)/.test(tin) || tin.slice(3, 5) === "00" || tin.slice(5) === "0000")) return fail("That doesn't look like a valid Social Security number. Please check it.");
+  if (digits($("tin2").value) !== tin) return fail("The two numbers don't match. Please check them.");
+  if (!hasInk) return fail("Please sign in the signature box.");
+  if (!$("agree").checked) return fail("Please check the box to certify and sign.");
+  if (!currentUser) return fail("Please log in to the VOS portal first.");
+
+  const btn = $("submitBtn"); btn.disabled = true; btn.textContent = "Submitting…";
+  try {
+    const now = new Date();
+    const sid = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    const pdf = buildPdf(Object.assign({}, d, {
+      foreign_partners: $("foreignBox").classList.contains("hidden") ? null : $("foreignPartners").checked,
+      tin_formatted: fmtTin(tin, t), signature_png: pad.toDataURL("image/png"), submission_id: sid,
+      signed_local: now.toLocaleString("en-US", { timeZone: "America/Chicago" }) + " (Central)",
+      signed_date: now.toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "2-digit", day: "2-digit", year: "numeric" })
+    }));
+    const blob = pdf.output("blob");
+    const path = currentUser.id + "/" + now.toISOString().slice(0, 10) + "_W9_" + sid.slice(0, 8) + ".pdf";
+    const up = await supa.storage.from("w9s").upload(path, blob, { contentType: "application/pdf", upsert: false });
+    if (up.error) throw up.error;
+    const ins = await supa.from("w9_forms").upsert(Object.assign({ user_id: currentUser.id, pdf_path: path }, d));
+    if (ins.error) throw ins.error;
+    const link = $("downloadLink");
+    link.href = URL.createObjectURL(blob);
+    link.download = "VOS_Logistics_W9_" + d.legal_name.replace(/[^a-z0-9]+/gi, "_") + ".pdf";
+    $("w9Form").classList.add("hidden"); $("acctNote").classList.add("hidden");
+    $("doneView").classList.remove("hidden");
+    window.scrollTo(0, 0);
+  } catch (err) {
+    console.error(err);
+    errBox.textContent = "Something went wrong submitting your W-9. Please try again, or text your lead.";
+    btn.disabled = false; btn.textContent = "Sign and submit W-9";
+  }
+});
+</script>
+</body>
+</html>
