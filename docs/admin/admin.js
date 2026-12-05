@@ -66,7 +66,7 @@
     var r = await Promise.all([
       sb.from("job_applications").select("*").order("applied_at", { ascending: false }),
       sb.from("associates").select("*").order("created_at", { ascending: false }),
-      sb.from("waiver_signatures").select("id,signed_at,full_name,business_name,phone,email,waiver_version,pdf_path,user_id,pay_plan").order("signed_at", { ascending: false }),
+      sb.from("waiver_signatures").select("id,signed_at,full_name,business_name,phone,email,home_address,waiver_version,pdf_path,user_id,pay_plan").order("signed_at", { ascending: false }),
       sb.from("shift_types").select("*").order("code"),
       sb.from("portal_settings").select("*").single(),
       sb.from("app_admins").select("user_id"),
@@ -404,7 +404,7 @@
       }).join("") + "</ul></div>";
     }
     h += '<div class="rstats" id="rstats"></div>' +
-      '<div class="card rostercard"><div class="toolbar" style="margin:0 0 12px"><input type="search" id="rq" placeholder="Search name, phone, email…" value="' + esc(rosterQ) + '"></div>' +
+      '<div class="card rostercard"><div class="toolbar" style="margin:0 0 12px"><input type="search" id="rq" placeholder="Search name, phone, email, address…" value="' + esc(rosterQ) + '"></div>' +
       '<div class="pipe" id="rfilters" style="margin-bottom:6px"></div><div id="rtable"></div></div>';
     v.innerHTML = h;
     v.querySelectorAll("[data-approve]").forEach(function (b) { b.onclick = function () {
@@ -506,7 +506,7 @@
               '<div><span>Year to date</span><b>' + money(e.ytd) + "</b><em>" + esc(e.year) + "</em></div></div></div>";
           })() +
           '<div class="rsec"><h4>Agreement</h4>' + (w
-            ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">Signed under an older pay plan</b> on ' : "Signed ") + esc(fmtDate(w.signed_at)) + '</p><button class="btn ghost sm" data-wpdf="' + esc(w.pdf_path) + '" data-n="' + esc(a.full_name) + '">Download signed PDF</button>'
+            ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">Signed under an older pay plan</b> on ' : "Signed ") + esc(fmtDate(w.signed_at)) + '</p>' + (w.home_address ? '<p class="small" style="margin:0 0 6px">Home address: ' + esc(w.home_address) + "</p>" : "") + '<button class="btn ghost sm" data-wpdf="' + esc(w.pdf_path) + '" data-n="' + esc(a.full_name) + '">Download signed PDF</button>'
             : '<p class="small" style="margin:0">Not signed yet. They\'ll be asked to sign when they log in.</p>') +
             '<div class="toolbar" style="margin:10px 0 0;gap:6px">' + idButtons(a.user_id) + "</div>" +
             (data.ids[a.user_id] ? '<p class="tiny" style="margin-top:4px">ID uploaded ' + esc(fmtDate(data.ids[a.user_id].uploaded_at)) + "</p>" : "") + "</div>" +
@@ -971,13 +971,14 @@
   }
   function wTable() {
     var q = wQ.trim().toLowerCase();
-    var rows = data.waivers.filter(function (w) { return !q || [w.full_name, w.phone, w.email, w.business_name].join(" ").toLowerCase().indexOf(q) >= 0; });
+    var rows = data.waivers.filter(function (w) { return !q || [w.full_name, w.phone, w.email, w.home_address, w.business_name].join(" ").toLowerCase().indexOf(q) >= 0; });
     $("wcount").textContent = rows.length + " of " + data.waivers.length;
     if (!rows.length) { $("wt").innerHTML = '<p class="muted">No waivers found.</p>'; return; }
-    $("wt").innerHTML = "<table><thead><tr><th>Signed</th><th>Name</th><th>Phone</th><th>Email</th><th>Version</th><th>Portal account</th><th>ID</th><th></th></tr></thead><tbody>" +
+    $("wt").innerHTML = "<table><thead><tr><th>Signed</th><th>Name</th><th>Phone</th><th>Email</th><th>Home address</th><th>Version</th><th>Portal account</th><th>ID</th><th></th></tr></thead><tbody>" +
       rows.map(function (w) {
         var a = w.user_id ? data.assoc.filter(function (x) { return x.user_id === w.user_id; })[0] : null;
         return "<tr><td>" + esc(fmtDateTime(w.signed_at)) + "</td><td><b>" + esc(w.full_name) + "</b></td><td>" + esc(w.phone) + "</td><td>" + esc(w.email) + "</td>" +
+          '<td class="small">' + (w.home_address ? esc(w.home_address) : '<span class="muted">Not given</span>') + "</td>" +
           '<td class="small">' + esc(w.waiver_version.replace("waiver 2026-11-20 / ", "")) + "</td><td>" + (a ? esc(a.full_name) : '<span class="muted">Not linked</span>') + "</td>" +
           '<td><div class="toolbar" style="margin:0;gap:6px">' + (w.user_id ? idButtons(w.user_id) : '<span class="muted small">—</span>') + "</div></td>" +
           '<td><button class="btn ghost sm" data-pdf="' + esc(w.pdf_path) + '" data-n="' + esc(w.full_name) + '">Download PDF</button></td></tr>';

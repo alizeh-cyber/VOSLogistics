@@ -94,6 +94,9 @@
         </div>
       </div>
 
+      <label for="homeAddress">Current home address</label>
+      <input type="text" id="homeAddress" autocomplete="street-address" placeholder="Street, apt, city, state, ZIP" required>
+
       <div class="row">
         <div>
           <label for="init3">Initials – Section 3 (safety rules, 4-battery limit)</label>
@@ -327,7 +330,7 @@ function buildPdf(d) {
     });
   });
 
-  ensure(260); y += 10;
+  ensure(290); y += 10;
   doc.setDrawColor(90, 158, 27); doc.line(M, y, M + W, y); y += 18;
   doc.setTextColor(90, 158, 27); text("Signature", 11.5, "bold"); doc.setTextColor(31, 42, 26);
   const field = (k, v) => { doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text(k, M, y); doc.setFont("helvetica", "normal"); doc.text(v, M + 150, y); y += 16; };
@@ -335,6 +338,9 @@ function buildPdf(d) {
   field("Driver's license / ID #:", d.id_number);
   field("Phone:", d.phone);
   field("Email:", d.email);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text("Home address:", M, y);
+  doc.setFont("helvetica", "normal");
+  doc.splitTextToSize(d.home_address, W - 150).forEach(line => { doc.text(line, M + 150, y); y += 14; }); y += 2;
   field("Initials – Section 3:", d.initials_section3);
   field("Initials – Section 4:", d.initials_section4);
   field("Signed:", d.signed_local);
@@ -414,10 +420,11 @@ $("waiverForm").addEventListener("submit", async e => {
   errBox.textContent = "";
   const v = id => $(id).value.trim();
   const d = {
-    full_name: v("fullName"), id_number: v("idNumber"), phone: v("phone"), email: v("email"),
+    full_name: v("fullName"), id_number: v("idNumber"), phone: v("phone"), email: v("email"), home_address: v("homeAddress").replace(/\s+/g, " "),
     initials_section3: v("init3").toUpperCase(), initials_section4: v("init4").toUpperCase()
   };
   if (Object.values(d).some(x => !x)) return errBox.textContent = "Please fill in every required field.";
+  if (d.home_address.length < 8 || !/\d/.test(d.home_address)) return errBox.textContent = "Please enter your full current home address (street, city, state, ZIP).";
   if (!/^\S+@\S+\.\S+$/.test(d.email)) return errBox.textContent = "Please enter a valid email.";
   if (!hasInk) return errBox.textContent = "Please sign in the signature box.";
   if (!$("agree").checked) return errBox.textContent = "Please check the box to agree.";
@@ -448,7 +455,7 @@ $("waiverForm").addEventListener("submit", async e => {
     if (up.error) throw up.error;
 
     const ins = await supa.from(TABLE).insert({
-      id: d.submission_id, full_name: d.full_name, business_name: null, id_number: d.id_number, phone: d.phone, email: d.email,
+      id: d.submission_id, full_name: d.full_name, business_name: null, id_number: d.id_number, phone: d.phone, email: d.email, home_address: d.home_address,
       initials_section3: d.initials_section3, initials_section4: d.initials_section4,
       waiver_version: VERSION, pdf_path: path, user_agent: navigator.userAgent,
       user_id: currentUser.id
