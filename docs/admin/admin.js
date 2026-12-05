@@ -66,7 +66,7 @@
     var r = await Promise.all([
       sb.from("job_applications").select("*").order("applied_at", { ascending: false }),
       sb.from("associates").select("*").order("created_at", { ascending: false }),
-      sb.from("waiver_signatures").select("id,signed_at,full_name,business_name,phone,email,home_address,waiver_version,pdf_path,user_id,pay_plan").order("signed_at", { ascending: false }),
+      sb.from("waiver_signatures").select("id,signed_at,full_name,business_name,phone,email,home_address,waiver_version,pdf_path,user_id,pay_plan,id_number,id_number_enc,pdf_encrypted").order("signed_at", { ascending: false }),
       sb.from("shift_types").select("*").order("code"),
       sb.from("portal_settings").select("*").single(),
       sb.from("app_admins").select("user_id"),
@@ -74,7 +74,8 @@
       sb.from("roster_invites").select("*").order("full_name"),
       sb.rpc("admin_pending_matches"),
       sb.from("id_documents").select("*"),
-      sb.from("w9_forms").select("user_id,form_rev,legal_name,business_name,tax_class,tin_type,tin_last4,backup_withholding,pdf_path,signed_at")
+      sb.from("w9_forms").select("user_id,form_rev,legal_name,business_name,tax_class,tin_type,tin_last4,backup_withholding,pdf_path,signed_at,encrypted"),
+      sb.from("vault_keys").select("id,created_at,updated_at").maybeSingle()
     ]);
     var admins = (r[5].data || []).map(function (x) { return x.user_id; });
     data.apps = r[0].data || [];
@@ -88,6 +89,7 @@
     data.matches = {}; (r[8].data || []).forEach(function (m) { data.matches[m.user_id] = m; });
     data.ids = {}; (r[9].data || []).forEach(function (d) { data.ids[d.user_id] = d; });
     data.w9 = {}; (r[10].data || []).forEach(function (d) { data.w9[d.user_id] = d; });
+    data.vault = r[11].data || null;
   }
   function planLabel(code) { var p = data.plans.filter(function (x) { return x.code === code; })[0]; return p ? p.label : (code || "—"); }
   function planOptions(sel) { return data.plans.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === sel ? " selected" : "") + ">" + esc(p.label) + "</option>"; }).join(""); }
@@ -96,10 +98,11 @@
   function draw() {
     var pending = data.assoc.filter(function (a) { return a.status === "pending"; }).length;
     var newApps = data.apps.filter(function (a) { return a.status === "new"; }).length;
-    var tabs = [["apps", "Hiring", newApps], ["roster", "Associates", pending], ["team", "Team list", 0], ["payroll", "Payroll", 0], ["referrals", "Referrals", 0], ["schedule", "Schedule", 0], ["waivers", "Waivers", 0], ["settings", "Shift settings", 0]];
+    var tabs = [["apps", "Hiring", newApps], ["roster", "Associates", pending], ["team", "Team list", 0], ["payroll", "Payroll", 0], ["referrals", "Referrals", 0], ["schedule", "Schedule", 0], ["waivers", "Waivers", 0], ["settings", "Shift settings", 0], ["vault", "Security", vaultTodo()]];
     $("mainTabs").innerHTML = '<div class="navin">' + tabs.map(function (t) {
       return '<button class="atab' + (tab === t[0] ? " on" : "") + '" data-t="' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : "") + ">" + t[1] + (t[2] ? '<span class="count">' + t[2] + "</span>" : "") + "</button>";
-    }).join("") + "</div>";
+    }).join("") + (data.vault ? '<button class="vaultchip' + (VosVault.isUnlocked() ? " open" : "") + '" id="vaultChip" title="Encrypted ID numbers, ID photos and W-9s">' + (VosVault.isUnlocked() ? "🔓 Vault unlocked · Lock" : "🔒 Vault locked") + "</button>" : "") + "</div>";
+    if ($("vaultChip")) $("vaultChip").onclick = function () { if (VosVault.isUnlocked()) VosVault.lock(); else ensureUnlocked().catch(function () {}); };
     var PAGES = {
       apps: ["Hiring", "Track each applicant from first contact to training."],
       roster: ["Associates", "Approve new accounts, set pay plans and manage access."],
@@ -108,12 +111,13 @@
       referrals: ["Referrals", "$0.05 off per task for 3 months once both people reach 200 tasks."],
       schedule: ["Schedule", "Who's signed up for each shift, week by week."],
       waivers: ["Waivers", "Every signed contractor agreement and waiver."],
-      settings: ["Shift settings", "Daily shift times, spots per shift and sign-up rules."]
+      settings: ["Shift settings", "Daily shift times, spots per shift and sign-up rules."],
+      vault: ["Security", "Extra encryption for driver's license numbers, ID photos and W-9s (SSNs)."]
     };
     $("pagehead").innerHTML = "<h1>" + esc(PAGES[tab][0]) + '</h1><p class="muted">' + esc(PAGES[tab][1]) + "</p>";
     var on = $("mainTabs").querySelector(".atab.on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
     $("mainTabs").querySelectorAll("button").forEach(function (b) { b.onclick = function () { tab = b.dataset.t; try { localStorage.setItem("vosAdminTab", tab); } catch (e) {} draw(); }; });
-    ({ apps: drawApps, roster: drawRoster, team: drawTeam, payroll: drawPayroll, referrals: drawReferrals, schedule: drawSchedule, waivers: drawWaivers, settings: drawSettings })[tab]();
+    ({ apps: drawApps, roster: drawRoster, team: drawTeam, payroll: drawPayroll, referrals: drawReferrals, schedule: drawSchedule, waivers: drawWaivers, settings: drawSettings, vault: drawVault })[tab]();
   }
 
   // ---------- Hiring pipeline (job applications) ----------
@@ -509,7 +513,9 @@
               '<div><span>Year to date</span><b>' + money(e.ytd) + "</b><em>" + esc(e.year) + "</em></div></div></div>";
           })() +
           '<div class="rsec"><h4>Documents</h4>' + (w
-            ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">' + (w.pay_plan !== a.pay_plan ? "Signed under an older pay plan" : "Signed an older version of the agreement") + "</b> on " : "Signed ") + esc(fmtDate(w.signed_at)) + '</p>' + (w.home_address ? '<p class="small" style="margin:0 0 6px">Home address: ' + esc(w.home_address) + "</p>" : "") + '<button class="btn ghost sm" data-wpdf="' + esc(w.pdf_path) + '" data-n="' + esc(a.full_name) + '">Download signed PDF</button>'
+            ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">' + (w.pay_plan !== a.pay_plan ? "Signed under an older pay plan" : "Signed an older version of the agreement") + "</b> on " : "Signed ") + esc(fmtDate(w.signed_at)) + '</p>' + (w.home_address ? '<p class="small" style="margin:0 0 6px">Home address: ' + esc(w.home_address) + "</p>" : "") +
+              '<p class="small" style="margin:0 0 6px">DL / ID #: <span class="mono">' + esc(VosVault.mask(w.id_number)) + "</span>" + (w.id_number_enc ? ' <button class="linkbtn" data-dl="' + esc(w.id) + '">Show</button>' : ' <span class="tiny muted">(not encrypted yet)</span>') + "</p>" +
+              '<button class="btn ghost sm" data-wpdf="' + esc(w.pdf_path) + '" data-n="' + esc(a.full_name) + '">Download signed PDF</button>'
             : '<p class="small" style="margin:0">Not signed yet. They\'ll be asked to sign when they log in.</p>') +
             '<div class="toolbar" style="margin:10px 0 0;gap:6px">' + idButtons(a.user_id) + "</div>" +
             (data.ids[a.user_id] ? '<p class="tiny" style="margin-top:4px">ID uploaded ' + esc(fmtDate(data.ids[a.user_id].uploaded_at)) + "</p>" : "") +
@@ -528,10 +534,13 @@
     $("rtable").innerHTML = html;
     var T = $("rtable");
     T.querySelectorAll("details.rperson").forEach(function (d) { d.addEventListener("toggle", function () { rosterOpen[d.dataset.uid] = d.open; }); });
-    T.querySelectorAll("[data-wpdf]").forEach(function (b) { b.onclick = async function () {
-      var r = await sb.storage.from("waivers").createSignedUrl(b.dataset.wpdf, 120, { download: "VOS_Logistics_Agreement_and_Waiver_" + b.dataset.n.replace(/[^a-z0-9]+/gi, "_") + ".pdf" });
-      if (r.error) { alert("Could not get that PDF."); return; }
-      location.href = r.data.signedUrl;
+    T.querySelectorAll("[data-wpdf]").forEach(function (b) { b.onclick = function () {
+      openFile("waivers", b.dataset.wpdf, "VOS_Logistics_Agreement_and_Waiver_" + b.dataset.n.replace(/[^a-z0-9]+/gi, "_") + ".pdf", "save");
+    }; });
+    T.querySelectorAll("[data-dl]").forEach(function (b) { b.onclick = async function () {
+      var w = data.waivers.filter(function (x) { return x.id === b.dataset.dl; })[0];
+      try { await ensureUnlocked(); b.previousElementSibling.textContent = await VosVault.decryptText(w.id_number_enc); b.remove(); }
+      catch (e) { if (e && e.code !== "cancelled") alert("Could not unlock that number."); }
     }; });
     T.querySelectorAll("[data-revoke]").forEach(function (b) { b.onclick = function () { if (confirm("Remove this associate's access to the schedule? Their existing sign-ups stay until you remove them.")) setStatus(b.dataset.revoke, "declined"); }; });
     T.querySelectorAll("[data-mkadmin],[data-unadmin]").forEach(function (b) {
@@ -995,11 +1004,8 @@
           '<td><button class="btn ghost sm" data-pdf="' + esc(w.pdf_path) + '" data-n="' + esc(w.full_name) + '">Download PDF</button></td></tr>';
       }).join("") + "</tbody></table>";
     $("wt").querySelectorAll("[data-pdf]").forEach(function (b) {
-      b.onclick = async function () {
-        var name = "VOS_Logistics_Agreement_and_Waiver_" + b.dataset.n.replace(/[^a-z0-9]+/gi, "_") + ".pdf";
-        var r = await sb.storage.from("waivers").createSignedUrl(b.dataset.pdf, 120, { download: name });
-        if (r.error) { alert("Could not get that PDF."); return; }
-        location.href = r.data.signedUrl;
+      b.onclick = function () {
+        openFile("waivers", b.dataset.pdf, "VOS_Logistics_Agreement_and_Waiver_" + b.dataset.n.replace(/[^a-z0-9]+/gi, "_") + ".pdf", "save");
       };
     });
   }
@@ -1076,23 +1082,198 @@
       " · " + esc(TAXCLASS[d.tax_class] || d.tax_class) + " · " + (d.tin_type === "ein" ? "EIN" : "SSN") + " ending " + esc(d.tin_last4) +
       (d.backup_withholding ? ' · <b class="warnt">Subject to backup withholding</b>' : "") + "</p>";
   }
-  document.addEventListener("click", async function (e) {
+  document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-w9]"); if (!b) return;
     e.preventDefault();
-    var name = "VOS_W9_" + (b.dataset.n || "").replace(/[^a-z0-9]+/gi, "_") + ".pdf";
-    var r = await sb.storage.from("w9s").createSignedUrl(b.dataset.w9, 120, { download: name });
-    if (r.error) { alert("Could not get that W-9."); return; }
-    location.href = r.data.signedUrl;
+    openFile("w9s", b.dataset.w9, "VOS_W9_" + (b.dataset.n || "").replace(/[^a-z0-9]+/gi, "_") + ".pdf", "save");
   });
-  // Clicks on any "View ID" button anywhere in admin open a short-lived private link in a new tab.
-  document.addEventListener("click", async function (e) {
+  // Clicks on any "View ID" button anywhere in admin show the photo (decrypted in this browser if needed).
+  document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-idview]"); if (!b) return;
     e.preventDefault();
-    var w = window.open("", "_blank");
-    var r = await sb.storage.from("ids").createSignedUrl(b.dataset.idview, 120);
-    if (r.error) { if (w) w.close(); alert("Could not open that ID."); return; }
-    if (w) w.location = r.data.signedUrl; else location.href = r.data.signedUrl;
+    openFile("ids", b.dataset.idview, "VOS_ID", "view");
   });
+
+  // ---------- Vault (extra encryption) ----------
+  function vaultTodo() {
+    if (!data.vault) return 1;
+    return data.waivers.filter(function (w) { return !w.id_number_enc; }).length +
+      Object.keys(data.ids || {}).filter(function (k) { return !data.ids[k].encrypted; }).length +
+      Object.keys(data.w9 || {}).filter(function (k) { return !data.w9[k].encrypted; }).length;
+  }
+  // Locking/unlocking only refreshes the lock button (and the Security tab), so the page doesn't jump.
+  VosVault.onChange(function () {
+    if (!data.vault) return;
+    if (tab === "vault") { draw(); return; }
+    var c = $("vaultChip"); if (!c) return;
+    var un = VosVault.isUnlocked();
+    c.className = "vaultchip" + (un ? " open" : ""); c.textContent = un ? "🔓 Vault unlocked · Lock" : "🔒 Vault locked";
+  });
+  function modal(html) {
+    var m = document.createElement("div");
+    m.className = "vmodal"; m.innerHTML = '<div class="vbox" role="dialog" aria-modal="true">' + html + "</div>";
+    document.body.appendChild(m);
+    return m;
+  }
+  function ensureUnlocked() {
+    if (VosVault.isUnlocked()) return Promise.resolve();
+    if (!data.vault) { alert("Set up the vault first in the Security tab."); return Promise.reject({ code: "cancelled" }); }
+    return new Promise(function (resolve, reject) {
+      var m = modal('<h2>Unlock the vault</h2><p class="small muted">Enter the VOS vault passphrase to see encrypted ID numbers, ID photos and W-9s. It stays unlocked in this tab until you lock it, close the tab, or after 30 minutes of not using it.</p>' +
+        '<form id="vuForm"><input type="password" id="vuPass" autocomplete="current-password" placeholder="Vault passphrase"><div class="error" id="vuErr"></div>' +
+        '<div class="toolbar" style="margin:12px 0 0"><button class="btn" id="vuBtn">Unlock</button><button type="button" class="btn ghost" id="vuCancel">Cancel</button></div></form>');
+      $("vuPass").focus();
+      $("vuCancel").onclick = function () { m.remove(); reject({ code: "cancelled" }); };
+      $("vuForm").onsubmit = async function (e) {
+        e.preventDefault();
+        var btn = $("vuBtn"); btn.disabled = true; btn.textContent = "Unlocking…"; $("vuErr").textContent = "";
+        try { await VosVault.unlock(sb, $("vuPass").value); m.remove(); resolve(); }
+        catch (err) { $("vuErr").textContent = err && err.code === "wrong_passphrase" ? "That passphrase isn't right." : "Could not unlock. Please try again."; btn.disabled = false; btn.textContent = "Unlock"; }
+      };
+    });
+  }
+  function saveBlob(blob, name) {
+    var u = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+  }
+  async function openFile(bucket, path, name, mode) {
+    try {
+      var r = await sb.storage.from(bucket).download(path);
+      if (r.error) throw r.error;
+      var blob = r.data;
+      if (await VosVault.isEncryptedBlob(blob)) { await ensureUnlocked(); blob = await VosVault.decryptBlob(blob); }
+      if (mode === "view" && /^image\//.test(blob.type)) {
+        var u = URL.createObjectURL(blob);
+        var m = modal('<div class="toolbar" style="margin:0 0 10px;justify-content:space-between"><b>ID photo</b><button class="btn ghost sm" id="vClose">Close</button></div><img src="' + u + '" alt="ID photo" style="max-width:100%;max-height:75vh;display:block;margin:0 auto;border-radius:8px">');
+        $("vClose").onclick = function () { m.remove(); URL.revokeObjectURL(u); };
+        m.onclick = function (e) { if (e.target === m) { m.remove(); URL.revokeObjectURL(u); } };
+      } else {
+        saveBlob(blob, /\.[a-z]{3,4}$/i.test(name) ? name : name + (blob.type === "application/pdf" ? ".pdf" : ".jpg"));
+      }
+    } catch (e) {
+      if (e && e.code === "cancelled") return;
+      console.error(e); alert("Could not open that file.");
+    }
+  }
+  function drawVault() {
+    var v = $("view");
+    if (!data.vault) {
+      v.innerHTML = '<div class="card warn"><h2>Set up the vault</h2>' +
+        "<p>Choose a <b>vault passphrase</b>. Once it's set, driver's license numbers, ID photos and W-9s are encrypted on each associate's phone before upload, and can only be opened by someone who types this passphrase here.</p>" +
+        '<ul class="small"><li>Use at least 12 characters. A short sentence works well, like <i>battery vans start at six</i>.</li><li>Share it only with Jeff, in person or through a password manager. Never by text or email.</li><li><b>Save it in a password manager.</b> If it&rsquo;s lost, encrypted records can never be opened again by anyone, including us.</li></ul>' +
+        '<form id="vsForm" style="max-width:460px"><label for="vsP1">Vault passphrase</label><input type="password" id="vsP1" autocomplete="new-password">' +
+        '<label for="vsP2">Type it again</label><input type="password" id="vsP2" autocomplete="new-password">' +
+        '<label class="check" style="font-weight:400"><input type="checkbox" id="vsOk"> I saved this passphrase somewhere safe. I understand it can\'t be recovered if lost.</label>' +
+        '<button class="btn" style="margin-top:14px" id="vsBtn">Create the vault</button><div class="error" id="vsErr"></div></form></div>';
+      $("vsForm").onsubmit = async function (e) {
+        e.preventDefault();
+        var p1 = $("vsP1").value, p2 = $("vsP2").value, err = $("vsErr"); err.textContent = "";
+        if (p1.length < 12) { err.textContent = "Use at least 12 characters."; return; }
+        if (p1 !== p2) { err.textContent = "The two passphrases don't match."; return; }
+        if (!$("vsOk").checked) { err.textContent = "Please confirm you've saved the passphrase."; return; }
+        var btn = $("vsBtn"); btn.disabled = true; btn.textContent = "Creating…";
+        try { await VosVault.setup(sb, p1); await loadAll(); draw(); }
+        catch (x) { console.error(x); err.textContent = "Could not create the vault. Please try again."; btn.disabled = false; btn.textContent = "Create the vault"; }
+      };
+      return;
+    }
+    var todoW = data.waivers.filter(function (w) { return !w.id_number_enc; });
+    var todoI = Object.keys(data.ids).filter(function (k) { return !data.ids[k].encrypted; });
+    var todoT = Object.keys(data.w9).filter(function (k) { return !data.w9[k].encrypted; });
+    var todo = todoW.length + todoI.length + todoT.length;
+    var un = VosVault.isUnlocked();
+    v.innerHTML = '<div class="card ' + (un ? "ok" : "") + '"><h2>' + (un ? "🔓 Vault unlocked" : "🔒 Vault locked") + "</h2>" +
+      '<p class="small muted">Set up ' + esc(fmtDate(data.vault.created_at)) + (data.vault.updated_at && data.vault.updated_at !== data.vault.created_at ? " · passphrase last changed " + esc(fmtDate(data.vault.updated_at)) : "") + ". " +
+      (un ? "Unlocked in this browser tab only. It locks itself after 30 minutes of not being used." : "Unlock to view ID numbers, ID photos and W-9s.") + "</p>" +
+      '<button class="btn' + (un ? " ghost" : "") + '" id="vToggle">' + (un ? "Lock now" : "Unlock") + "</button></div>" +
+      (todo ? '<div class="card warn"><h2>Encrypt older records</h2><p>These were saved before the vault existed and aren\'t encrypted yet:</p><ul class="small">' +
+        (todoW.length ? "<li>" + todoW.length + " signed agreement" + (todoW.length === 1 ? "" : "s") + " with a full ID number (the number and the PDF)</li>" : "") +
+        (todoI.length ? "<li>" + todoI.length + " ID photo set" + (todoI.length === 1 ? "" : "s") + "</li>" : "") +
+        (todoT.length ? "<li>" + todoT.length + " W-9" + (todoT.length === 1 ? "" : "s") + "</li>" : "") +
+        '</ul><p class="small muted">Each one is encrypted, checked by unlocking it again, and only then is the unencrypted copy deleted.</p><button class="btn" id="vMigrate">Encrypt them now</button><div class="notice" id="vLog"></div></div>'
+        : '<div class="card"><h2>All records encrypted</h2><p class="small muted">Every ID number, ID photo and W-9 on file is encrypted.</p></div>') +
+      '<div class="card"><h2>Change passphrase</h2><form id="vcForm" style="max-width:460px"><label for="vcOld">Current passphrase</label><input type="password" id="vcOld" autocomplete="current-password">' +
+      '<label for="vcNew">New passphrase</label><input type="password" id="vcNew" autocomplete="new-password"><label for="vcNew2">Type the new one again</label><input type="password" id="vcNew2" autocomplete="new-password">' +
+      '<button class="btn ghost" style="margin-top:14px" id="vcBtn">Change passphrase</button><div class="error" id="vcErr"></div></form></div>';
+    $("vToggle").onclick = function () { if (VosVault.isUnlocked()) VosVault.lock(); else ensureUnlocked().catch(function () {}); };
+    if ($("vMigrate")) $("vMigrate").onclick = async function () {
+      var btn = this, log = $("vLog");
+      try { await ensureUnlocked(); } catch (e) { return; }
+      btn.disabled = true; btn.textContent = "Encrypting…";
+      try { await encryptExisting(function (m) { log.textContent = m; }); await loadAll(); draw(); }
+      catch (e) { console.error(e); log.className = "error"; log.textContent = "Stopped: " + (e && e.message ? e.message : "something went wrong") + ". Nothing unencrypted was deleted for the item that failed. You can try again."; btn.disabled = false; btn.textContent = "Try again"; }
+    };
+    $("vcForm").onsubmit = async function (e) {
+      e.preventDefault();
+      var o = $("vcOld").value, n1 = $("vcNew").value, n2 = $("vcNew2").value, err = $("vcErr"); err.className = "error"; err.textContent = "";
+      if (n1.length < 12) { err.textContent = "Use at least 12 characters."; return; }
+      if (n1 !== n2) { err.textContent = "The new passphrases don't match."; return; }
+      try { await VosVault.changePassphrase(sb, o, n1); await loadAll(); err.className = "notice"; err.textContent = "Passphrase changed. Tell Jeff the new one."; }
+      catch (x) { err.textContent = x && x.code === "wrong_passphrase" ? "The current passphrase isn't right." : "Could not change it. Please try again."; }
+    };
+  }
+  async function sameBytes(a, b) {
+    var x = new Uint8Array(await a.arrayBuffer()), y = new Uint8Array(await b.arrayBuffer());
+    if (x.length !== y.length) return false;
+    for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    return true;
+  }
+  async function sealAndCheck(blob, meta) {
+    var sealed = await VosVault.encryptBlob(sb, blob, meta);
+    if (!(await sameBytes(await VosVault.decryptBlob(sealed), blob))) throw new Error("encryption check failed");
+    return sealed;
+  }
+  async function putSealed(bucket, path, sealed) {
+    var u = await sb.storage.from(bucket).upload(path, sealed, { contentType: "application/octet-stream", upsert: false });
+    if (u.error) throw u.error;
+  }
+  async function encryptExisting(log) {
+    var stamp = Date.now();
+    var ws = data.waivers.filter(function (w) { return !w.id_number_enc; });
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i]; log("Agreement " + (i + 1) + " of " + ws.length + "…");
+      var enc = await VosVault.encryptText(sb, w.id_number);
+      if ((await VosVault.decryptText(enc)) !== w.id_number) throw new Error("encryption check failed");
+      var newPath = null;
+      if (!w.pdf_encrypted) {
+        var dl = await sb.storage.from("waivers").download(w.pdf_path); if (dl.error) throw dl.error;
+        var sealed = await sealAndCheck(dl.data, { name: "agreement.pdf", type: "application/pdf" });
+        newPath = "enc/" + w.pdf_path.replace(/\.pdf$/i, "") + "-" + stamp + ".enc";
+        await putSealed("waivers", newPath, sealed);
+      }
+      var r = await sb.rpc("admin_vault_store_waiver", { p_id: w.id, p_masked: VosVault.mask(w.id_number), p_enc: enc, p_pdf_path: newPath });
+      if (r.error) throw r.error;
+      if (newPath) await sb.storage.from("waivers").remove([w.pdf_path]);
+    }
+    var ids = Object.keys(data.ids).filter(function (k) { return !data.ids[k].encrypted; });
+    for (var j = 0; j < ids.length; j++) {
+      var d = data.ids[ids[j]], paths = { front: d.front_path, back: d.back_path }, out = {};
+      log("ID photos " + (j + 1) + " of " + ids.length + "…");
+      for (var side in paths) {
+        if (!paths[side]) { out[side] = null; continue; }
+        var f = await sb.storage.from("ids").download(paths[side]); if (f.error) throw f.error;
+        var s2 = await sealAndCheck(f.data, { name: side, type: f.data.type });
+        out[side] = d.user_id + "/" + stamp + "-" + side + ".enc";
+        await putSealed("ids", out[side], s2);
+      }
+      var r2 = await sb.rpc("admin_vault_store_id", { p_user: d.user_id, p_front: out.front, p_back: out.back });
+      if (r2.error) throw r2.error;
+      await sb.storage.from("ids").remove([paths.front, paths.back].filter(Boolean));
+    }
+    var ts = Object.keys(data.w9).filter(function (k) { return !data.w9[k].encrypted; });
+    for (var t = 0; t < ts.length; t++) {
+      var x = data.w9[ts[t]]; log("W-9 " + (t + 1) + " of " + ts.length + "…");
+      var g = await sb.storage.from("w9s").download(x.pdf_path); if (g.error) throw g.error;
+      var s3 = await sealAndCheck(g.data, { name: "W9.pdf", type: "application/pdf" });
+      var p3 = x.user_id + "/" + stamp + "_W9.enc";
+      await putSealed("w9s", p3, s3);
+      var r3 = await sb.rpc("admin_vault_store_w9", { p_user: x.user_id, p_path: p3 });
+      if (r3.error) throw r3.error;
+      await sb.storage.from("w9s").remove([x.pdf_path]);
+    }
+    log("Done. Everything is encrypted.");
+  }
 
   // ---------- Phone-friendly tables: label each cell with its column heading ----------
   function labelTables(root) {

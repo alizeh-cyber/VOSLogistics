@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="../assets/config.js"></script>
+<script src="../assets/vault.js"></script>
 <script src="../assets/id-upload.js"></script>
 <style>
   .idup { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
@@ -336,7 +337,7 @@ function buildPdf(d) {
   doc.setTextColor(90, 158, 27); text("Signature", 11.5, "bold"); doc.setTextColor(31, 42, 26);
   const field = (k, v) => { doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text(k, M, y); doc.setFont("helvetica", "normal"); doc.text(v, M + 150, y); y += 16; };
   field("Full legal name:", d.full_name);
-  field("Driver's license / ID #:", d.id_number);
+  field("Driver's license / ID #:", d.id_number_masked + "  (full number stored encrypted by VOS)");
   field("Phone:", d.phone);
   field("Email:", d.email);
   doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text("Home address:", M, y);
@@ -398,6 +399,8 @@ supa.auth.getSession().then(async ({ data }) => {
   }
   const { data: plan } = await supa.from("pay_plans").select("kind,tiers").eq("code", a.pay_plan).maybeSingle();
   if (!plan) { gate("<b>Your pay details aren't set up yet.</b><br>Please contact your VOS lead." + gateBtn); return; }
+  try { await window.VosVault.publicKey(supa); }
+  catch (e) { gate("<b>Secure storage is being set up.</b><br>VOS is finishing the encrypted storage for ID numbers. Please try again a little later, or text your lead." + gateBtn); return; }
   currentUser = u; payPlan = plan;
   const idDoc = await supa.from("id_documents").select("uploaded_at").eq("user_id", u.id).maybeSingle();
   if (idDoc.data) {
@@ -426,6 +429,7 @@ $("waiverForm").addEventListener("submit", async e => {
   };
   if (Object.values(d).some(x => !x)) return errBox.textContent = "Please fill in every required field.";
   if (d.home_address.length < 8 || !/\d/.test(d.home_address)) return errBox.textContent = "Please enter your full current home address (street, city, state, ZIP).";
+  if (d.id_number.replace(/\s+/g, "").length < 5) return errBox.textContent = "Please enter your full driver's license or state ID number.";
   if (!/^\S+@\S+\.\S+$/.test(d.email)) return errBox.textContent = "Please enter a valid email.";
   if (!hasInk) return errBox.textContent = "Please sign in the signature box.";
   if (!$("agree").checked) return errBox.textContent = "Please check the box to agree.";
@@ -440,6 +444,8 @@ $("waiverForm").addEventListener("submit", async e => {
     d.signed_local = now.toLocaleString("en-US", { timeZone: "America/Chicago" }) + " (Central)";
     d.signed_date = now.toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "long", day: "numeric", year: "numeric" });
     d.signature_png = pad.toDataURL("image/png");
+    d.id_number_masked = window.VosVault.mask(d.id_number);
+    const idNumberEnc = await window.VosVault.encryptText(supa, d.id_number);
 
     const pdf = buildPdf(d);
     const blob = pdf.output("blob");
@@ -456,7 +462,7 @@ $("waiverForm").addEventListener("submit", async e => {
     if (up.error) throw up.error;
 
     const ins = await supa.from(TABLE).insert({
-      id: d.submission_id, full_name: d.full_name, business_name: null, id_number: d.id_number, phone: d.phone, email: d.email, home_address: d.home_address,
+      id: d.submission_id, full_name: d.full_name, business_name: null, id_number: d.id_number_masked, id_number_enc: idNumberEnc, phone: d.phone, email: d.email, home_address: d.home_address,
       initials_section3: d.initials_section3, initials_section4: d.initials_section4,
       waiver_version: VERSION, pdf_path: path, user_agent: navigator.userAgent,
       user_id: currentUser.id

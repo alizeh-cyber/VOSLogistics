@@ -1,5 +1,6 @@
 /* Upload a driver's license / state ID photo (front, optional back) to the private "ids" bucket
-   and record it in id_documents. Photos are shrunk to max 1600px JPEG first. */
+   and record it in id_documents. Photos are shrunk to max 1600px JPEG, then encrypted with the
+   VOS vault public key (assets/vault.js) before they leave the phone. */
 (function (root) {
   "use strict";
   var MAX = 1600, MAX_BYTES = 10 * 1024 * 1024;
@@ -30,9 +31,10 @@
   async function upOne(sb, uid, file, side) {
     var f = await shrink(file);
     if (f.size > MAX_BYTES) throw new Error("That photo is over 10 MB. Please take a smaller one.");
-    var path = uid + "/" + Date.now() + "-" + side + "." + ext(f);
     var type = f.type || (/\.(heic|heif)$/i.test(file.name || "") ? "image/heic" : "image/jpeg");
-    var r = await sb.storage.from("ids").upload(path, f, { contentType: type, upsert: false });
+    var sealed = await window.VosVault.encryptBlob(sb, new Blob([f], { type: type }), { name: side + "." + ext(f), type: type });
+    var path = uid + "/" + Date.now() + "-" + side + ".enc";
+    var r = await sb.storage.from("ids").upload(path, sealed, { contentType: "application/octet-stream", upsert: false });
     if (r.error) throw r.error;
     return path;
   }
@@ -40,7 +42,7 @@
   root.vosUploadId = async function (sb, uid, front, back) {
     var e = check(front) || check(back);
     if (e) throw new Error(e);
-    var row = { user_id: uid, front_path: await upOne(sb, uid, front, "front"), back_path: back ? await upOne(sb, uid, back, "back") : null };
+    var row = { user_id: uid, encrypted: true, front_path: await upOne(sb, uid, front, "front"), back_path: back ? await upOne(sb, uid, back, "back") : null };
     var r = await sb.from("id_documents").upsert(row).select().single();
     if (r.error) throw r.error;
     return r.data;

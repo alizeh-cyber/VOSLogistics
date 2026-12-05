@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script src="../assets/config.js"></script>
+<script src="../assets/vault.js"></script>
 <style>
   :root { --lime:#5A9E1B; --dark:#1F2A1A; --light:#EEF6E4; --line:#C9DDB5; --err:#B3261E; }
   * { box-sizing:border-box; }
@@ -62,7 +63,7 @@
     <div class="card">
       <div class="step">Why we need this</div>
       <p style="margin:4px 0 0;font-size:14.5px">VOS pays you as an independent contractor, so the IRS requires us to have a W-9 from you. We use it only to send you a <b>1099-NEC</b> at tax time showing what VOS paid you. It takes about 3 minutes.</p>
-      <div class="lock"><span>🔒</span><span>Your Social Security number is saved only inside your signed W-9, in private storage. Only the VOS owner and payroll manager can open it.</span></div>
+      <div class="lock"><span>🔒</span><span>Your W-9 is encrypted on your phone before it's uploaded. Only the VOS owner and payroll manager can unlock it, with a private passphrase. Download your copy when you finish.</span></div>
     </div>
 
     <div class="card">
@@ -283,6 +284,8 @@ supa.auth.getSession().then(async ({ data }) => {
   if (!u || u.is_anonymous) { note.innerHTML = "<b>Please log in first.</b><br>Your W-9 is saved to your VOS portal account." + gateBtn; return; }
   const { data: a } = await supa.from("associates").select("full_name,status").eq("user_id", u.id).maybeSingle();
   if (!a || a.status !== "approved") { note.innerHTML = "<b>Your account isn't approved yet.</b><br>Once VOS approves your account, you can fill out your W-9 here." + gateBtn; return; }
+  try { await window.VosVault.publicKey(supa); }
+  catch (e) { note.innerHTML = "<b>Secure storage is being set up.</b><br>VOS is finishing the encrypted storage for tax forms. Please try again a little later, or text your lead." + gateBtn; return; }
   currentUser = u;
   const [prev, wv] = await Promise.all([
     supa.from("w9_forms").select("*").eq("user_id", u.id).maybeSingle(),
@@ -352,10 +355,11 @@ $("w9Form").addEventListener("submit", async e => {
       signed_local: now.toLocaleString("en-US", { timeZone: "America/Chicago" }) + " (Central)",
       signed_date: now.toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "2-digit", day: "2-digit", year: "numeric" })
     }));
-    const path = currentUser.id + "/" + now.toISOString().slice(0, 10) + "_W9_" + sid.slice(0, 8) + ".pdf";
-    const up = await supa.storage.from("w9s").upload(path, blob, { contentType: "application/pdf", upsert: false });
+    const sealed = await window.VosVault.encryptBlob(supa, blob, { name: "W9.pdf", type: "application/pdf" });
+    const path = currentUser.id + "/" + now.toISOString().slice(0, 10) + "_W9_" + sid.slice(0, 8) + ".enc";
+    const up = await supa.storage.from("w9s").upload(path, sealed, { contentType: "application/octet-stream", upsert: false });
     if (up.error) throw up.error;
-    const ins = await supa.from("w9_forms").upsert(Object.assign({ user_id: currentUser.id, pdf_path: path, form_rev: window.VOS.W9_REV }, d));
+    const ins = await supa.from("w9_forms").upsert(Object.assign({ user_id: currentUser.id, pdf_path: path, form_rev: window.VOS.W9_REV, encrypted: true }, d));
     if (ins.error) throw ins.error;
     const link = $("downloadLink");
     link.href = URL.createObjectURL(blob);

@@ -130,12 +130,12 @@
       return;
     }
     if (me.status === "pending") { showPending(); return; }
-    var w = await sb.from("waiver_signatures").select("id,signed_at,pdf_path,waiver_version,pay_plan").eq("user_id", me.user_id).order("signed_at", { ascending: false }).limit(1);
+    var w = await sb.from("waiver_signatures").select("id,signed_at,pdf_path,waiver_version,pay_plan,pdf_encrypted").eq("user_id", me.user_id).order("signed_at", { ascending: false }).limit(1);
     waiver = (w.data && w.data[0]) || null;
     if (!waiver) { showNeedWaiver(false); return; }
     if (waiver.pay_plan !== me.pay_plan) { showNeedWaiver(true); return; }
     if (waiver.waiver_version !== VOS.AGREEMENT_VERSION) { showNeedWaiver("version"); return; }
-    var t = await sb.from("w9_forms").select("signed_at,tin_type,tin_last4,pdf_path,form_rev").eq("user_id", me.user_id).maybeSingle();
+    var t = await sb.from("w9_forms").select("signed_at,tin_type,tin_last4,pdf_path,form_rev,encrypted").eq("user_id", me.user_id).maybeSingle();
     w9 = t.data || null;
     if (!w9) { showNeedW9(false); return; }
     if (w9.form_rev !== VOS.W9_REV) { showNeedW9(true); return; }
@@ -270,10 +270,11 @@
       '<p class="small muted" style="margin-top:16px">Referral discount: once you\'ve completed 200 tasks, each person you refer who completes their first 200 tasks lowers your VOS fee by $0.05 per task for 3 months. See section 3 of your agreement.</p></div></section>' +
       '<section class="pane" data-pane="account">' + profileCard() +
       '<div class="card"><h2>My signed agreement</h2><p class="small muted">Signed ' + esc(new Date(waiver.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + ".</p>" +
-      '<button class="btn ghost" id="dlWaiver">Download my signed copy (PDF)</button><div class="error" id="dlErr"></div></div>' +
+      (waiver.pdf_encrypted ? '<p class="small">🔒 This copy is stored encrypted because it shows your full ID number. Ask VOS if you need a copy.</p>' : '<button class="btn ghost" id="dlWaiver">Download my signed copy (PDF)</button>') + '<div class="error" id="dlErr"></div></div>' +
       '<div class="card" id="idCard"><h2>My ID</h2><p class="muted small">Loading…</p></div>' +
       '<div class="card"><h2>My W-9</h2><p class="small muted">Signed ' + esc(new Date(w9.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + " · " + (w9.tin_type === "ein" ? "EIN" : "SSN") + " ending in " + esc(w9.tin_last4) + ".</p>" +
-      '<div class="toolbar" style="margin:0"><button class="btn ghost" id="dlW9">Download my W-9 (PDF)</button><a class="btn ghost" href="../w9/">Update my W-9</a></div><div class="error" id="w9Err"></div></div></section>';
+      (w9.encrypted ? '<p class="small">🔒 Your W-9 is stored encrypted, so it can\'t be downloaded again here. You downloaded a copy when you signed; if you need another, ask VOS.</p><div class="toolbar" style="margin:0"><a class="btn ghost" href="../w9/">Update my W-9</a></div>'
+        : '<div class="toolbar" style="margin:0"><button class="btn ghost" id="dlW9">Download my W-9 (PDF)</button><a class="btn ghost" href="../w9/">Update my W-9</a></div>') + '<div class="error" id="w9Err"></div></div></section>';
     function showPane(name) {
       if (name === "earnings") loadEarnings();
       if (!TABS.some(function (t) { return t[0] === name; })) name = "schedule";
@@ -297,14 +298,14 @@
       if (navigator.clipboard) navigator.clipboard.writeText(VOS.REFER_URL).then(done, function () { prompt("Copy this link:", VOS.REFER_URL); });
       else prompt("Copy this link:", VOS.REFER_URL);
     }
-    $("dlWaiver").onclick = async function () {
+    if ($("dlWaiver")) $("dlWaiver").onclick = async function () {
       $("dlErr").textContent = "";
       var r = await sb.storage.from("waivers").createSignedUrl(waiver.pdf_path, 120, { download: "VOS_Logistics_Agreement_and_Waiver.pdf" });
       if (r.error) { $("dlErr").textContent = "Could not get your PDF. Please try again."; return; }
       location.href = r.data.signedUrl;
     };
 
-    $("dlW9").onclick = async function () {
+    if ($("dlW9")) $("dlW9").onclick = async function () {
       $("w9Err").textContent = "";
       var r = await sb.storage.from("w9s").createSignedUrl(w9.pdf_path, 120, { download: "VOS_Logistics_W9.pdf" });
       if (r.error) { $("w9Err").textContent = "Could not get your W-9. Please try again."; return; }
