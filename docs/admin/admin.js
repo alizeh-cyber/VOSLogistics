@@ -115,6 +115,10 @@
       vault: ["Security", "Extra encryption for driver's license numbers, ID photos and W-9s (SSNs)."]
     };
     $("pagehead").innerHTML = "<h1>" + esc(PAGES[tab][0]) + '</h1><p class="muted">' + esc(PAGES[tab][1]) + "</p>";
+    if (!data.vault && tab !== "vault") {
+      $("pagehead").innerHTML = '<div class="card warn" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:16px"><span><b>Action needed: set up the vault.</b> Until you do, associates can\'t sign agreements, upload IDs or fill out W-9s.</span><button class="btn" id="goVault">Set up the vault</button></div>' + $("pagehead").innerHTML;
+      $("goVault").onclick = function () { tab = "vault"; try { localStorage.setItem("vosAdminTab", tab); } catch (e) {} draw(); window.scrollTo(0, 0); };
+    }
     var on = $("mainTabs").querySelector(".atab.on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
     $("mainTabs").querySelectorAll("button").forEach(function (b) { b.onclick = function () { tab = b.dataset.t; try { localStorage.setItem("vosAdminTab", tab); } catch (e) {} draw(); }; });
     ({ apps: drawApps, roster: drawRoster, team: drawTeam, payroll: drawPayroll, referrals: drawReferrals, schedule: drawSchedule, waivers: drawWaivers, settings: drawSettings, vault: drawVault })[tab]();
