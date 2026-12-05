@@ -250,7 +250,8 @@
       '<p class="small muted" style="margin-top:16px">Referral discount: once you\'ve completed 200 tasks, each person you refer who completes their first 200 tasks lowers your VOS fee by $0.05 per task for 3 months. See section 3 of your agreement.</p></div></section>' +
       '<section class="pane" data-pane="account">' + profileCard() +
       '<div class="card"><h2>My signed agreement</h2><p class="small muted">Signed ' + esc(new Date(waiver.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + ".</p>" +
-      '<button class="btn ghost" id="dlWaiver">Download my signed copy (PDF)</button><div class="error" id="dlErr"></div></div></section>';
+      '<button class="btn ghost" id="dlWaiver">Download my signed copy (PDF)</button><div class="error" id="dlErr"></div></div>' +
+      '<div class="card" id="idCard"><h2>My ID</h2><p class="muted small">Loading…</p></div></section>';
     function showPane(name) {
       if (name === "earnings") loadEarnings();
       if (!TABS.some(function (t) { return t[0] === name; })) name = "schedule";
@@ -281,6 +282,7 @@
       location.href = r.data.signedUrl;
     };
 
+    renderIdCard();
     render();
     await loadSchedule();
     stopLive();
@@ -305,6 +307,26 @@
       '<div class="card"><h2>Weekly earnings</h2><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th><th class="num">Pay</th></tr></thead><tbody>' +
       rows.map(function (x) { return "<tr><td>" + lbl(x.week_start, x.week_end) + ", " + x.week_end.slice(0, 4) + '</td><td class="num">' + x.tasks + '</td><td class="num"><b>' + money(x.actual_pay) + "</b></td></tr>"; }).join("") +
       '</tbody></table></div></div>';
+  }
+
+  async function renderIdCard() {
+    var box = $("idCard"); if (!box) return;
+    var r = await sb.from("id_documents").select("uploaded_at").eq("user_id", me.user_id).maybeSingle();
+    var has = !!r.data;
+    box.innerHTML = "<h2>My ID</h2>" +
+      (has ? '<p class="small"><span class="badge green">On file</span> Uploaded ' + esc(new Date(r.data.uploaded_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + ". Only VOS can see it.</p>"
+           : '<p class="small"><span class="badge amber">Not on file</span> Please upload a photo of your driver\'s license or state ID.</p>') +
+      '<div class="row" style="gap:10px;margin-top:8px"><div><label for="myIdFront" style="margin-top:0">Front' + (has ? "" : " (required)") + '</label><input type="file" id="myIdFront" accept="image/*,application/pdf"></div>' +
+      '<div><label for="myIdBack" style="margin-top:0">Back (optional)</label><input type="file" id="myIdBack" accept="image/*,application/pdf"></div></div>' +
+      '<button class="btn ' + (has ? "ghost" : "") + '" style="margin-top:12px" id="myIdBtn">' + (has ? "Replace my ID" : "Upload my ID") + '</button><div class="error" id="myIdErr"></div>';
+    $("myIdBtn").onclick = async function () {
+      var err = $("myIdErr"), f = $("myIdFront").files[0], bk = $("myIdBack").files[0];
+      err.className = "error"; err.textContent = "";
+      if (!f) { err.textContent = "Please choose a photo of the front of your ID."; return; }
+      this.disabled = true; this.textContent = "Uploading…";
+      try { await window.vosUploadId(sb, me.user_id, f, bk || null); renderIdCard(); }
+      catch (e) { console.error(e); err.textContent = e && e.message && !/row-level|policy/i.test(e.message) ? e.message : "Could not upload. Please try a different photo."; this.disabled = false; this.textContent = has ? "Replace my ID" : "Upload my ID"; }
+    };
   }
 
   function render() {

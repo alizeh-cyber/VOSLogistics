@@ -7,7 +7,16 @@
 <meta name="robots" content="noindex">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="../assets/id-upload.js"></script>
 <style>
+  .idup { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .idbox { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:120px; border:1.5px dashed #9DB38A; border-radius:8px; background:#FCFDFB; cursor:pointer; text-align:center; padding:10px; font-weight:600; font-size:14px; margin:0; color:var(--dark); position:relative; overflow:hidden; }
+  .idbox small { font-weight:400; color:#5b6656; font-size:12.5px; }
+  .idbox.has { border-style:solid; border-color:var(--lime); background:var(--light); }
+  .idbox img { max-width:100%; max-height:120px; border-radius:6px; }
+  .idbox .ico { font-size:26px; line-height:1; }
+  .idnote { font-size:13px; color:#5b6656; margin-top:6px; }
+  @media (max-width:520px) { .idup { grid-template-columns:1fr; } }
   :root { --lime:#5A9E1B; --dark:#1F2A1A; --light:#EEF6E4; --line:#C9DDB5; --err:#B3261E; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--dark); background:#F7F9F4; line-height:1.45; }
@@ -64,6 +73,15 @@
 
       <label for="idNumber">Driver's license or state ID number</label>
       <input type="text" id="idNumber" autocomplete="off" required>
+
+      <label>Photo of your driver's license or state ID</label>
+      <div class="idup">
+        <label class="idbox" for="idFront" id="idFrontBox"><span class="ico">🪪</span>Front<small>Required · tap to take a photo or choose a file</small></label>
+        <label class="idbox" for="idBack" id="idBackBox"><span class="ico">🔄</span>Back<small>Optional</small></label>
+      </div>
+      <input type="file" id="idFront" accept="image/*,application/pdf" hidden>
+      <input type="file" id="idBack" accept="image/*,application/pdf" hidden>
+      <div class="idnote" id="idNote">Make sure your name, photo and ID number are easy to read. Only VOS can see it.</div>
 
       <div class="row">
         <div>
@@ -334,6 +352,23 @@ const supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const errBox = $("error");
 
+// ---------- ID photo ----------
+let idOnFile = false;
+function idPreview(input, box, label) {
+  input.addEventListener("change", () => {
+    const f = input.files[0];
+    const err = f && window.vosCheckIdFile(f);
+    if (err) { input.value = ""; errBox.textContent = err; return; }
+    errBox.textContent = "";
+    if (!f) return;
+    box.classList.add("has");
+    if (/^image\/(jpeg|png|webp)$/i.test(f.type)) box.innerHTML = '<img alt="">' + label + "<small>Tap to change</small>", box.querySelector("img").src = URL.createObjectURL(f);
+    else box.innerHTML = '<span class="ico">📄</span>' + label + "<small>" + f.name.replace(/[<>&]/g, "") + " · tap to change</small>";
+  });
+}
+idPreview($("idFront"), $("idFrontBox"), "Front");
+idPreview($("idBack"), $("idBackBox"), "Back");
+
 // Signing requires a logged-in, approved VOS portal account: the agreement shows that person's own pay plan.
 let currentUser = null, payPlan = null;
 function gate(html) {
@@ -357,6 +392,12 @@ supa.auth.getSession().then(async ({ data }) => {
   const { data: plan } = await supa.from("pay_plans").select("kind,tiers").eq("code", a.pay_plan).maybeSingle();
   if (!plan) { gate("<b>Your pay details aren't set up yet.</b><br>Please contact your VOS lead." + gateBtn); return; }
   currentUser = u; payPlan = plan;
+  const idDoc = await supa.from("id_documents").select("uploaded_at").eq("user_id", u.id).maybeSingle();
+  if (idDoc.data) {
+    idOnFile = true;
+    $("idNote").textContent = "We already have your ID on file. You only need to upload it again if it has changed.";
+    $("idFrontBox").querySelector("small").textContent = "Optional · already on file";
+  }
   applyPayPlan(plan); renderDocs();
   if (!$("fullName").value) $("fullName").value = a.full_name || "";
   if (!$("phone").value) $("phone").value = a.phone || "";
@@ -381,6 +422,8 @@ $("waiverForm").addEventListener("submit", async e => {
   if (!hasInk) return errBox.textContent = "Please sign in the signature box.";
   if (!$("agree").checked) return errBox.textContent = "Please check the box to agree.";
   if (!currentUser || !payPlan) return errBox.textContent = "Please log in to the VOS portal first.";
+  if (!$("idFront").files[0] && !idOnFile) return errBox.textContent = "Please add a photo of the front of your driver's license or state ID.";
+  if ($("idBack").files[0] && !$("idFront").files[0]) return errBox.textContent = "Please add the front of your ID too.";
 
   const btn = $("submitBtn"); btn.disabled = true; btn.textContent = "Submitting…";
   try {
@@ -395,6 +438,12 @@ $("waiverForm").addEventListener("submit", async e => {
     const safeName = d.full_name.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "");
     const path = `${now.toISOString().slice(0, 10)}_${safeName}_${d.submission_id.slice(0, 8)}.pdf`;
 
+    if ($("idFront").files[0]) {
+      btn.textContent = "Uploading your ID…";
+      try { await window.vosUploadId(supa, currentUser.id, $("idFront").files[0], $("idBack").files[0] || null); }
+      catch (idErr) { console.error(idErr); throw new Error("id_upload"); }
+      btn.textContent = "Submitting…";
+    }
     const up = await supa.storage.from(BUCKET).upload(path, blob, { contentType: "application/pdf", upsert: false });
     if (up.error) throw up.error;
 
@@ -415,7 +464,9 @@ $("waiverForm").addEventListener("submit", async e => {
     window.scrollTo(0, 0);
   } catch (err) {
     console.error(err);
-    errBox.textContent = "Something went wrong submitting your documents. Please try again, or text your lead.";
+    errBox.textContent = err && err.message === "id_upload"
+      ? "We couldn't upload your ID photo. Please try a different photo, or text your lead."
+      : "Something went wrong submitting your documents. Please try again, or text your lead.";
     btn.disabled = false; btn.textContent = "Sign and submit";
   }
 });

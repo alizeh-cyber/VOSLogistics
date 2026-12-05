@@ -72,7 +72,8 @@
       sb.from("app_admins").select("user_id"),
       sb.from("pay_plans").select("*").order("sort"),
       sb.from("roster_invites").select("*").order("full_name"),
-      sb.rpc("admin_pending_matches")
+      sb.rpc("admin_pending_matches"),
+      sb.from("id_documents").select("*")
     ]);
     var admins = (r[5].data || []).map(function (x) { return x.user_id; });
     data.apps = r[0].data || [];
@@ -84,6 +85,7 @@
     data.plans = r[6].data || [];
     data.invites = r[7].data || [];
     data.matches = {}; (r[8].data || []).forEach(function (m) { data.matches[m.user_id] = m; });
+    data.ids = {}; (r[9].data || []).forEach(function (d) { data.ids[d.user_id] = d; });
   }
   function planLabel(code) { var p = data.plans.filter(function (x) { return x.code === code; })[0]; return p ? p.label : (code || "—"); }
   function planOptions(sel) { return data.plans.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === sel ? " selected" : "") + ">" + esc(p.label) + "</option>"; }).join(""); }
@@ -505,7 +507,9 @@
           })() +
           '<div class="rsec"><h4>Agreement</h4>' + (w
             ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">Signed under an older pay plan</b> on ' : "Signed ") + esc(fmtDate(w.signed_at)) + '</p><button class="btn ghost sm" data-wpdf="' + esc(w.pdf_path) + '" data-n="' + esc(a.full_name) + '">Download signed PDF</button>'
-            : '<p class="small" style="margin:0">Not signed yet. They\'ll be asked to sign when they log in.</p>') + "</div>" +
+            : '<p class="small" style="margin:0">Not signed yet. They\'ll be asked to sign when they log in.</p>') +
+            '<div class="toolbar" style="margin:10px 0 0;gap:6px">' + idButtons(a.user_id) + "</div>" +
+            (data.ids[a.user_id] ? '<p class="tiny" style="margin-top:4px">ID uploaded ' + esc(fmtDate(data.ids[a.user_id].uploaded_at)) + "</p>" : "") + "</div>" +
           '<div class="rsec"><h4>Activity</h4>' + (act
             ? '<div class="ract"><div><b>' + act.up + '</b><span>upcoming shift' + (act.up === 1 ? "" : "s") + '</span></div><div><b>' + act.tasks + '</b><span>tasks on payroll</span></div><div><b>' + (act.last ? esc(fmtDate(act.last + "T12:00:00")) : "—") + "</b><span>last week worked</span></div></div>"
             : '<p class="tiny">Loading…</p>') + "</div>" +
@@ -970,11 +974,12 @@
     var rows = data.waivers.filter(function (w) { return !q || [w.full_name, w.phone, w.email, w.business_name].join(" ").toLowerCase().indexOf(q) >= 0; });
     $("wcount").textContent = rows.length + " of " + data.waivers.length;
     if (!rows.length) { $("wt").innerHTML = '<p class="muted">No waivers found.</p>'; return; }
-    $("wt").innerHTML = "<table><thead><tr><th>Signed</th><th>Name</th><th>Phone</th><th>Email</th><th>Version</th><th>Portal account</th><th></th></tr></thead><tbody>" +
+    $("wt").innerHTML = "<table><thead><tr><th>Signed</th><th>Name</th><th>Phone</th><th>Email</th><th>Version</th><th>Portal account</th><th>ID</th><th></th></tr></thead><tbody>" +
       rows.map(function (w) {
         var a = w.user_id ? data.assoc.filter(function (x) { return x.user_id === w.user_id; })[0] : null;
         return "<tr><td>" + esc(fmtDateTime(w.signed_at)) + "</td><td><b>" + esc(w.full_name) + "</b></td><td>" + esc(w.phone) + "</td><td>" + esc(w.email) + "</td>" +
           '<td class="small">' + esc(w.waiver_version.replace("waiver 2026-11-20 / ", "")) + "</td><td>" + (a ? esc(a.full_name) : '<span class="muted">Not linked</span>') + "</td>" +
+          '<td><div class="toolbar" style="margin:0;gap:6px">' + (w.user_id ? idButtons(w.user_id) : '<span class="muted small">—</span>') + "</div></td>" +
           '<td><button class="btn ghost sm" data-pdf="' + esc(w.pdf_path) + '" data-n="' + esc(w.full_name) + '">Download PDF</button></td></tr>';
       }).join("") + "</tbody></table>";
     $("wt").querySelectorAll("[data-pdf]").forEach(function (b) {
@@ -1038,6 +1043,23 @@
       err.className = "notice"; err.textContent = "Saved."; types = data.types.map(function (t) { return Object.assign({}, t); }); rowsHtml();
     };
   }
+
+  // ---------- ID photos ----------
+  function idButtons(uid) {
+    var d = uid && data.ids && data.ids[uid];
+    if (!d) return '<span class="badge amber">No ID on file</span>';
+    return '<button class="btn ghost sm" data-idview="' + esc(d.front_path) + '">View ID front</button>' +
+      (d.back_path ? '<button class="btn ghost sm" data-idview="' + esc(d.back_path) + '">View back</button>' : "");
+  }
+  // Clicks on any "View ID" button anywhere in admin open a short-lived private link in a new tab.
+  document.addEventListener("click", async function (e) {
+    var b = e.target.closest && e.target.closest("[data-idview]"); if (!b) return;
+    e.preventDefault();
+    var w = window.open("", "_blank");
+    var r = await sb.storage.from("ids").createSignedUrl(b.dataset.idview, 120);
+    if (r.error) { if (w) w.close(); alert("Could not open that ID."); return; }
+    if (w) w.location = r.data.signedUrl; else location.href = r.data.signedUrl;
+  });
 
   // ---------- Phone-friendly tables: label each cell with its column heading ----------
   function labelTables(root) {
