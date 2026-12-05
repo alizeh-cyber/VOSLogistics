@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="../assets/config.js"></script>
 <style>
   :root { --lime:#5A9E1B; --dark:#1F2A1A; --light:#EEF6E4; --line:#C9DDB5; --err:#B3261E; }
   * { box-sizing:border-box; }
@@ -288,7 +289,14 @@ supa.auth.getSession().then(async ({ data }) => {
     supa.from("waiver_signatures").select("home_address").eq("user_id", u.id).not("home_address", "is", null).order("signed_at", { ascending: false }).limit(1)
   ]);
   const p = prev.data;
-  if (p) {
+  if (p && p.form_rev !== window.VOS.W9_REV) {
+    note.innerHTML = "<b>Please fill out the latest W-9.</b><br>The IRS updated the form since you last filled it out. We've filled in your answers from last time; please check them, re-enter your tax number and sign. Your new W-9 replaces the old one.";
+    $("legalName").value = p.legal_name; $("businessName").value = p.business_name || "";
+    $("taxClass").value = p.tax_class; $("llcClass").value = p.llc_class || ""; $("otherClass").value = p.other_class || "";
+    $("exemptPayee").value = p.exempt_payee_code || ""; $("fatca").value = p.fatca_code || "";
+    $("addr").value = p.address_line; $("csz").value = p.city_state_zip;
+    document.querySelector('input[name="tinType"][value="' + p.tin_type + '"]').click();
+  } else if (p) {
     note.innerHTML = "<b>You already have a W-9 on file</b> (signed " + new Date(p.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) + "). You only need to fill it out again if your name, address or tax number changed." + '<p style="margin:10px 0 0"><a href="../portal/">Back to my dashboard</a></p>';
     $("legalName").value = p.legal_name; $("businessName").value = p.business_name || "";
     $("taxClass").value = p.tax_class; $("llcClass").value = p.llc_class || ""; $("otherClass").value = p.other_class || "";
@@ -347,7 +355,7 @@ $("w9Form").addEventListener("submit", async e => {
     const path = currentUser.id + "/" + now.toISOString().slice(0, 10) + "_W9_" + sid.slice(0, 8) + ".pdf";
     const up = await supa.storage.from("w9s").upload(path, blob, { contentType: "application/pdf", upsert: false });
     if (up.error) throw up.error;
-    const ins = await supa.from("w9_forms").upsert(Object.assign({ user_id: currentUser.id, pdf_path: path }, d));
+    const ins = await supa.from("w9_forms").upsert(Object.assign({ user_id: currentUser.id, pdf_path: path, form_rev: window.VOS.W9_REV }, d));
     if (ins.error) throw ins.error;
     const link = $("downloadLink");
     link.href = URL.createObjectURL(blob);

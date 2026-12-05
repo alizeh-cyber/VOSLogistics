@@ -74,7 +74,7 @@
       sb.from("roster_invites").select("*").order("full_name"),
       sb.rpc("admin_pending_matches"),
       sb.from("id_documents").select("*"),
-      sb.from("w9_forms").select("user_id,legal_name,business_name,tax_class,tin_type,tin_last4,backup_withholding,pdf_path,signed_at")
+      sb.from("w9_forms").select("user_id,form_rev,legal_name,business_name,tax_class,tin_type,tin_last4,backup_withholding,pdf_path,signed_at")
     ]);
     var admins = (r[5].data || []).map(function (x) { return x.user_id; });
     data.apps = r[0].data || [];
@@ -406,7 +406,7 @@
       }).join("") + "</ul></div>";
     }
     h += '<div class="rstats" id="rstats"></div>' +
-      '<div class="card rostercard"><div class="toolbar" style="margin:0 0 12px"><input type="search" id="rq" placeholder="Search name, phone, email, address…" value="' + esc(rosterQ) + '"></div>' +
+      '<div class="card rostercard"><div class="toolbar" style="margin:0 0 12px"><input type="search" id="rq" placeholder="Search name, phone, email…" value="' + esc(rosterQ) + '"></div>' +
       '<div class="pipe" id="rfilters" style="margin-bottom:6px"></div><div id="rtable"></div></div>';
     v.innerHTML = h;
     v.querySelectorAll("[data-approve]").forEach(function (b) { b.onclick = function () {
@@ -453,7 +453,7 @@
   function rosterState(a) {
     var w = waiverFor(a.user_id);
     if (a.status === "declined") return "removed";
-    if (!w || w.pay_plan !== a.pay_plan) return "needs";
+    if (!w || w.pay_plan !== a.pay_plan || w.waiver_version !== VOS.AGREEMENT_VERSION) return "needs";
     return "active";
   }
   function initials(n) { var p = String(n || "").replace(/[^A-Za-z\s'-]/g, " ").trim().split(/\s+/).filter(Boolean); if (!p.length) return "?"; return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); }
@@ -488,7 +488,7 @@
       var w = waiverFor(a.user_id), st = rosterState(a), m = data.matches[a.user_id] || {};
       var login = (m.login_email || a.email || "").toLowerCase();
       var tags = (st === "active" ? '<span class="badge green">Agreement signed</span>' : st === "needs" ? '<span class="badge amber">' + (w ? "Needs to re-sign" : "Needs to sign") + "</span>" : '<span class="badge red">Access removed</span>') +
-        (st === "active" && !data.w9[a.user_id] ? '<span class="badge amber">W-9 missing</span>' : "") +
+        (st === "active" && !data.w9[a.user_id] ? '<span class="badge amber">W-9 missing</span>' : st === "active" && data.w9[a.user_id].form_rev !== VOS.W9_REV ? '<span class="badge amber">W-9 outdated</span>' : "") +
         '<span class="badge">' + esc(planLabel(a.pay_plan)) + "</span>" + (isAdm(a) ? '<span class="badge blue">Admin</span>' : "");
       var act = rosterAct ? { up: rosterAct.up[a.user_id] || 0, tasks: rosterAct.tasks[login] || 0, last: rosterAct.lastWeek[login] } : null;
       html += '<details class="rperson" data-uid="' + a.user_id + '"' + (rosterOpen[a.user_id] ? " open" : "") + ">" +
@@ -509,7 +509,7 @@
               '<div><span>Year to date</span><b>' + money(e.ytd) + "</b><em>" + esc(e.year) + "</em></div></div></div>";
           })() +
           '<div class="rsec"><h4>Documents</h4>' + (w
-            ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">Signed under an older pay plan</b> on ' : "Signed ") + esc(fmtDate(w.signed_at)) + '</p>' + (w.home_address ? '<p class="small" style="margin:0 0 6px">Home address: ' + esc(w.home_address) + "</p>" : "") + '<button class="btn ghost sm" data-wpdf="' + esc(w.pdf_path) + '" data-n="' + esc(a.full_name) + '">Download signed PDF</button>'
+            ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">' + (w.pay_plan !== a.pay_plan ? "Signed under an older pay plan" : "Signed an older version of the agreement") + "</b> on " : "Signed ") + esc(fmtDate(w.signed_at)) + '</p>' + (w.home_address ? '<p class="small" style="margin:0 0 6px">Home address: ' + esc(w.home_address) + "</p>" : "") + '<button class="btn ghost sm" data-wpdf="' + esc(w.pdf_path) + '" data-n="' + esc(a.full_name) + '">Download signed PDF</button>'
             : '<p class="small" style="margin:0">Not signed yet. They\'ll be asked to sign when they log in.</p>') +
             '<div class="toolbar" style="margin:10px 0 0;gap:6px">' + idButtons(a.user_id) + "</div>" +
             (data.ids[a.user_id] ? '<p class="tiny" style="margin-top:4px">ID uploaded ' + esc(fmtDate(data.ids[a.user_id].uploaded_at)) + "</p>" : "") +
@@ -966,26 +966,32 @@
   }
 
   // ---------- Waivers ----------
-  var wQ = "";
+  var wQ = "", wShowOld = false;
   function drawWaivers() {
     var v = $("view");
-    v.innerHTML = '<div class="card"><h2>Signed agreements and waivers</h2><div class="toolbar"><input type="search" id="wq" placeholder="Search name, phone, email…" value="' + esc(wQ) + '"><span class="muted small" id="wcount"></span></div><div class="tablewrap" id="wt"></div></div>';
+    v.innerHTML = '<div class="card"><h2>Signed agreements and waivers</h2><div class="toolbar"><input type="search" id="wq" placeholder="Search name, phone, email, address…" value="' + esc(wQ) + '"><label class="small" style="display:flex;align-items:center;gap:6px;margin:0;font-weight:500"><input type="checkbox" id="wold"' + (wShowOld ? " checked" : "") + '> Show replaced copies</label><span class="muted small" id="wcount"></span></div><div class="tablewrap" id="wt"></div></div>';
     $("wq").oninput = function () { wQ = this.value; wTable(); };
+    $("wold").onchange = function () { wShowOld = this.checked; wTable(); };
     wTable();
   }
   function wTable() {
     var q = wQ.trim().toLowerCase();
-    var rows = data.waivers.filter(function (w) { return !q || [w.full_name, w.phone, w.email, w.home_address, w.business_name].join(" ").toLowerCase().indexOf(q) >= 0; });
-    $("wcount").textContent = rows.length + " of " + data.waivers.length;
+    // Each person's newest signature replaces their older ones; older copies are kept but hidden unless asked for.
+    var seen = {}, replaced = {};
+    data.waivers.forEach(function (w) { if (!w.user_id) return; if (seen[w.user_id]) replaced[w.id] = true; else seen[w.user_id] = true; });
+    var nOld = Object.keys(replaced).length;
+    var rows = data.waivers.filter(function (w) { return (wShowOld || !replaced[w.id]) && (!q || [w.full_name, w.phone, w.email, w.home_address, w.business_name].join(" ").toLowerCase().indexOf(q) >= 0); });
+    $("wcount").textContent = rows.length + " shown" + (nOld && !wShowOld ? " · " + nOld + " replaced cop" + (nOld === 1 ? "y" : "ies") + " hidden" : "");
     if (!rows.length) { $("wt").innerHTML = '<p class="muted">No waivers found.</p>'; return; }
     $("wt").innerHTML = "<table><thead><tr><th>Signed</th><th>Name</th><th>Phone</th><th>Email</th><th>Home address</th><th>Version</th><th>Portal account</th><th>ID</th><th>W-9</th><th></th></tr></thead><tbody>" +
       rows.map(function (w) {
         var a = w.user_id ? data.assoc.filter(function (x) { return x.user_id === w.user_id; })[0] : null;
-        return "<tr><td>" + esc(fmtDateTime(w.signed_at)) + "</td><td><b>" + esc(w.full_name) + "</b></td><td>" + esc(w.phone) + "</td><td>" + esc(w.email) + "</td>" +
+        var cur = w.waiver_version === VOS.AGREEMENT_VERSION;
+        return "<tr" + (replaced[w.id] ? ' style="opacity:.55"' : "") + "><td>" + esc(fmtDateTime(w.signed_at)) + (replaced[w.id] ? '<br><span class="badge">Replaced</span>' : !cur ? '<br><span class="badge amber">Older version</span>' : "") + "</td><td><b>" + esc(w.full_name) + "</b></td><td>" + esc(w.phone) + "</td><td>" + esc(w.email) + "</td>" +
           '<td class="small">' + (w.home_address ? esc(w.home_address) : '<span class="muted">Not given</span>') + "</td>" +
           '<td class="small">' + esc(w.waiver_version.replace("waiver 2026-11-20 / ", "")) + "</td><td>" + (a ? esc(a.full_name) : '<span class="muted">Not linked</span>') + "</td>" +
-          '<td><div class="toolbar" style="margin:0;gap:6px">' + (w.user_id ? idButtons(w.user_id) : '<span class="muted small">—</span>') + "</div></td>" +
-          '<td><div class="toolbar" style="margin:0;gap:6px">' + (w.user_id ? w9Button(w.user_id) : '<span class="muted small">—</span>') + "</div></td>" +
+          '<td><div class="toolbar" style="margin:0;gap:6px">' + (w.user_id && !replaced[w.id] ? idButtons(w.user_id) : '<span class="muted small">—</span>') + "</div></td>" +
+          '<td><div class="toolbar" style="margin:0;gap:6px">' + (w.user_id && !replaced[w.id] ? w9Button(w.user_id) : '<span class="muted small">—</span>') + "</div></td>" +
           '<td><button class="btn ghost sm" data-pdf="' + esc(w.pdf_path) + '" data-n="' + esc(w.full_name) + '">Download PDF</button></td></tr>';
       }).join("") + "</tbody></table>";
     $("wt").querySelectorAll("[data-pdf]").forEach(function (b) {

@@ -134,9 +134,11 @@
     waiver = (w.data && w.data[0]) || null;
     if (!waiver) { showNeedWaiver(false); return; }
     if (waiver.pay_plan !== me.pay_plan) { showNeedWaiver(true); return; }
-    var t = await sb.from("w9_forms").select("signed_at,tin_type,tin_last4,pdf_path").eq("user_id", me.user_id).maybeSingle();
+    if (waiver.waiver_version !== VOS.AGREEMENT_VERSION) { showNeedWaiver("version"); return; }
+    var t = await sb.from("w9_forms").select("signed_at,tin_type,tin_last4,pdf_path,form_rev").eq("user_id", me.user_id).maybeSingle();
     w9 = t.data || null;
-    if (!w9) { showNeedW9(); return; }
+    if (!w9) { showNeedW9(false); return; }
+    if (w9.form_rev !== VOS.W9_REV) { showNeedW9(true); return; }
     showDashboard();
   }
 
@@ -181,7 +183,11 @@
   }
 
   function showNeedWaiver(updated) {
-    app.innerHTML = updated
+    app.innerHTML = updated === "version"
+      ? '<div class="card warn"><div class="eyebrow">Action needed</div><h1>Please sign the updated agreement</h1>' +
+        "<p>VOS has updated the Independent Contractor Agreement and Liability Waiver. It now also asks for your current home address and a photo of your driver's license or state ID. Please read and sign the new version to keep picking shifts. Your existing shifts stay booked, and the new copy replaces your old one.</p>" +
+        '<a class="btn" href="../sign/">Read and sign</a></div>' + profileCard()
+      : updated
       ? '<div class="card warn"><div class="eyebrow">Action needed</div><h1>Please sign your updated agreement</h1>' +
         "<p>Your pay terms with VOS have been updated. Please read and sign your updated Independent Contractor Agreement to keep picking shifts. Your existing shifts stay booked.</p>" +
         '<a class="btn" href="../sign/">Read and sign</a></div>' + profileCard()
@@ -191,8 +197,12 @@
     bindProfile();
   }
 
-  function showNeedW9() {
-    app.innerHTML = '<div class="card ok"><div class="eyebrow">Last step</div><h1>Fill out your W-9</h1>' +
+  function showNeedW9(outdated) {
+    app.innerHTML = outdated
+      ? '<div class="card warn"><div class="eyebrow">Action needed</div><h1>Please fill out the latest W-9</h1>' +
+        "<p>The IRS updated Form W-9. Please fill out the new version to keep picking shifts. It replaces your old one.</p>" +
+        '<a class="btn" href="../w9/">Fill out my W-9</a></div>' + profileCard()
+      : '<div class="card ok"><div class="eyebrow">Last step</div><h1>Fill out your W-9</h1>' +
       "<p>The IRS requires VOS to have a W-9 from every contractor so we can send your 1099 at tax time. It takes about 3 minutes, and then you can pick shifts.</p>" +
       '<a class="btn" href="../w9/">Fill out my W-9</a></div>' + profileCard();
     bindProfile();

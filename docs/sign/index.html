@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="../assets/config.js"></script>
 <script src="../assets/id-upload.js"></script>
 <style>
   .idup { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
@@ -136,7 +137,7 @@ const SUPABASE_URL = "https://xzlnzldolzqlhbqfgjeh.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_NqaGDUXVR33CekpHZyntFg_f-i5FDGy";
 const TABLE = "waiver_signatures";
 const BUCKET = "waivers";
-const VERSION = "waiver 2026-11-25 / contractor agreement 2026-11-26";
+const VERSION = window.VOS.AGREEMENT_VERSION;
 // ==========================================================================================
 
 const WAIVER = [
