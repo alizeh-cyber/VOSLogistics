@@ -109,6 +109,10 @@
     .assoc .box { padding:24px; }
     .ctas .btn { flex:1 1 auto; justify-content:center; }
   }
+  .hero-art .float-a { animation:card-float 4.5s ease-in-out infinite; }
+  .hero-art .float-b { animation:card-float 4.5s ease-in-out -2.2s infinite; }
+  @keyframes card-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-7px); } }
+  @media (prefers-reduced-motion:reduce) { .hero-art .float-a, .hero-art .float-b { animation:none; } }
   /* floating scooter illustration */
   .ride { padding:0 0 56px; margin-top:-36px; overflow:hidden; }
   @media (max-width:640px) { .ride { margin-top:-24px; padding-bottom:40px; } .ride .scene { max-width:300px; } }
@@ -180,24 +184,40 @@
             <circle cx="60" cy="80" r="9"/><circle cx="180" cy="170" r="9"/><circle cx="330" cy="80" r="9"/><circle cx="450" cy="240" r="9"/><circle cx="330" cy="240" r="9"/>
           </g>
           <!-- van -->
-          <g transform="translate(250 152)">
-            <rect x="-30" y="0" width="52" height="30" rx="5" fill="#fff"/>
-            <path d="M22 8h14l10 12v10H22z" fill="#e6efd9"/>
-            <circle cx="-16" cy="32" r="7" fill="#16240f"/><circle cx="34" cy="32" r="7" fill="#16240f"/>
-            <rect x="-24" y="8" width="30" height="5" rx="2.5" fill="#9bd23c"/>
+          <!-- stop pulses, timed to when the van arrives -->
+          <g fill="none" stroke="#9bd23c" stroke-width="3">
+            <circle cx="60" cy="80" r="9" opacity="0"><animate attributeName="r" values="9;26;26" keyTimes="0;.14;1" dur="10s" begin="0s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0;0" keyTimes="0;.14;1" dur="10s" begin="0s" repeatCount="indefinite"/></circle>
+            <circle cx="180" cy="170" r="9" opacity="0"><animate attributeName="r" values="9;26;26" keyTimes="0;.14;1" dur="10s" begin="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0;0" keyTimes="0;.14;1" dur="10s" begin="2.6s" repeatCount="indefinite"/></circle>
+            <circle cx="450" cy="240" r="9" opacity="0"><animate attributeName="r" values="9;26;26" keyTimes="0;.14;1" dur="10s" begin="9s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0;0" keyTimes="0;.14;1" dur="10s" begin="9s" repeatCount="indefinite"/></circle>
+            <circle cx="330" cy="240" r="9" opacity="0"><animate attributeName="r" values="9;26;26" keyTimes="0;.14;1" dur="10s" begin="9.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0;0" keyTimes="0;.14;1" dur="10s" begin="9.4s" repeatCount="indefinite"/></circle>
+          </g>
+          <!-- van drives the route -->
+          <g>
+            <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;.9;1" path="M60 80 H180 V170 H330 V80 H450 V240"/>
+            <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.04;.9;.95;1" dur="10s" repeatCount="indefinite"/>
+            <g transform="translate(-8 -24)">
+              <rect x="-30" y="0" width="52" height="30" rx="5" fill="#fff"/>
+              <path d="M22 8h14l10 12v10H22z" fill="#e6efd9"/>
+              <circle cx="-16" cy="32" r="7" fill="#16240f"/><circle cx="34" cy="32" r="7" fill="#16240f"/>
+              <rect x="-24" y="8" width="30" height="5" rx="2.5" fill="#9bd23c"/>
+            </g>
           </g>
           <!-- cards -->
           <g font-family="Inter, Arial, sans-serif">
+            <g class="float-a">
             <rect x="24" y="300" width="188" height="70" rx="12" fill="#fff"/>
             <rect x="40" y="318" width="34" height="34" rx="8" fill="#eef5e6"/>
             <path d="M54 322l-6 13h6l-2 11 9-14h-6l2-10z" fill="#2f5d1e"/>
             <text x="86" y="332" font-size="12" fill="#5d6670" font-weight="600">Battery swaps</text>
             <text x="86" y="353" font-size="17" fill="#14181d" font-weight="800">Day &amp; night</text>
+            </g>
+            <g class="float-b">
             <rect x="266" y="24" width="230" height="70" rx="12" fill="#fff"/>
             <rect x="282" y="42" width="34" height="34" rx="8" fill="#eef5e6"/>
             <path d="M290 66l8-8 6 6 8-10" fill="none" stroke="#2f5d1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
             <text x="328" y="56" font-size="12" fill="#5d6670" font-weight="600">Rebalancing</text>
             <text x="328" y="77" font-size="17" fill="#14181d" font-weight="800">Where riders are</text>
+            </g>
           </g>
         </svg>
       </div>
@@ -336,5 +356,10 @@
     </nav>
   </div>
 </footer>
+<script>
+  /* Respect "reduce motion": freeze the hero map with the van mid-route. */
+  (function(){ var m=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)"); if(!m||!m.matches) return;
+    var svg=document.querySelector(".hero-art svg"); if(svg&&svg.pauseAnimations){ svg.setCurrentTime(2); svg.pauseAnimations(); } })();
+</script>
 </body>
 </html>
