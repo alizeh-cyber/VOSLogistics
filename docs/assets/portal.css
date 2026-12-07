@@ -556,9 +556,6 @@ th { color:var(--muted); border-bottom-color:var(--line); }
 .atab.on { background:var(--accent); color:#fff; border-bottom:0; }
 .atab.on .count { background:var(--orange); }
 
-/* gentle entrance */
-@keyframes vos-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
-#app > .card, #app > .stats, main > .card, .pane > .card, #view > .card { animation:vos-in .45s cubic-bezier(.2,.7,.2,1) both; }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 @media (max-width:640px) {
   .navtabs button { position:relative; }

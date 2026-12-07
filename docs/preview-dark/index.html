@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>(Dark preview) VOS Logistics – Field operations for shared scooters in Austin, TX</title>
+<meta name="description" content="VOS Logistics runs field operations for Lime's e-scooter fleet in Austin: battery swaps, rebalancing and fleet care, day and night.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b1410">
+<meta property="og:title" content="VOS Logistics – Field operations for shared scooters in Austin">
+<meta property="og:description" content="Lime's field operations partner in Austin: battery swaps, rebalancing and fleet care, day and night.">
+<meta property="og:url" content="https://voslogisticstx.com/">
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "Organization", "name": "VOS Logistics", "url": "https://voslogisticstx.com/",
+  "description": "Field operations partner for Lime's shared e-scooter fleet in Austin, Texas.",
+  "areaServed": { "@type": "City", "name": "Austin, TX" } }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#eef3ef; --card:#fff; --ink:#0f1f17; --muted:#5f7066; --line:#e3e9e4;
+    --g900:#0b3320; --g800:#14532d; --g600:#1f7a45; --g100:#e5f1e8;
+    --or:#f97316; --or-soft:#fff1e6;
+    --shadow:0 1px 2px rgba(15,31,23,.04), 0 14px 36px -20px rgba(15,31,23,.3);
+  }
+  * { box-sizing:border-box; }
+  
+  body { margin:0; font-family:"Plus Jakarta Sans",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; font-size:16px; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+  a { color:var(--g600); }
+  .wrap { max-width:1160px; margin:0 auto; padding:0 24px; }
+
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--g800); color:#fff; padding:14px 22px; border-radius:14px; font-weight:700; font-size:15px; text-decoration:none; border:1px solid var(--g800); white-space:nowrap; transition:transform .18s, box-shadow .18s, background .18s; }
+  .btn:hover { transform:translateY(-2px); box-shadow:0 12px 24px -12px rgba(20,83,45,.7); }
+  .btn.or { background:var(--or); border-color:var(--or); }
+  .btn.or:hover { box-shadow:0 12px 24px -12px rgba(249,115,22,.8); }
+  .btn.ghost { background:#fff; color:var(--ink); border-color:var(--line); }
+  .btn.white { background:#fff; color:var(--g900); border-color:#fff; }
+  .btn svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; transition:transform .18s; }
+  .btn:hover svg { transform:translateX(3px); }
+
+  /* top bar */
+  .topbar { position:sticky; top:0; z-index:20; background:rgba(238,243,239,.85); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  .topbar .wrap { display:flex; align-items:center; justify-content:space-between; height:72px; gap:16px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.06em; font-size:15px; text-transform:uppercase; color:var(--ink); text-decoration:none; white-space:nowrap; }
+  .mark { width:34px; height:34px; border-radius:11px; background:var(--g800); display:grid; place-items:center; }
+  .nav { display:flex; align-items:center; gap:6px; background:#fff; border-radius:16px; padding:5px; box-shadow:var(--shadow); }
+  .nav a { color:var(--ink); text-decoration:none; font-weight:600; font-size:14.5px; padding:9px 14px; border-radius:11px; transition:background .18s; }
+  .nav a:hover { background:var(--bg); }
+  .nav a.cta { background:var(--g800); color:#fff; }
+  .nav a.cta:hover { background:var(--g600); }
+
+  /* hero */
+  .hero { overflow:hidden; }
+  .hero .wrap { display:grid; grid-template-columns:1.05fr .95fr; gap:40px; align-items:center; padding-top:40px; padding-bottom:70px; }
+  .pill { display:inline-flex; align-items:center; gap:10px; background:#fff; border-radius:999px; padding:7px 14px 7px 8px; font-size:13px; font-weight:700; box-shadow:var(--shadow); }
+  .pill i { font-style:normal; background:var(--or); color:#fff; border-radius:999px; padding:3px 10px; font-size:12px; }
+  h1 { isolation:isolate; font-size:58px; line-height:1.04; letter-spacing:-.04em; margin:22px 0 18px; font-weight:800; }
+  h1 em { font-style:normal; color:var(--g600); position:relative; white-space:nowrap; }
+  h1 em::after { content:""; position:absolute; left:0; right:0; bottom:.06em; height:.18em; background:var(--or); opacity:.85; border-radius:4px; z-index:-1; }
+  .lead { font-size:18.5px; color:var(--muted); max-width:31em; margin:0 0 30px; }
+  .ctas { display:flex; gap:12px; flex-wrap:wrap; }
+
+  /* phone mockup */
+  .stage { position:relative; display:flex; justify-content:center; padding:10px 0; }
+  .blob { position:absolute; width:420px; height:420px; border-radius:50%; background:radial-gradient(circle, rgba(31,122,69,.22), transparent 65%); top:50%; left:50%; transform:translate(-50%,-50%); }
+  .phone { position:relative; width:300px; transform:rotate(-1.5deg); border-radius:42px; background:#0b1410; padding:11px; box-shadow:0 40px 80px -30px rgba(11,51,32,.55), 0 0 0 1px rgba(0,0,0,.06); }
+  .screen { position:relative; border-radius:32px; overflow:hidden; background:var(--bg); padding:14px 14px 76px; }
+  .notch { width:90px; height:22px; border-radius:0 0 14px 14px; background:#0b1410; margin:-14px auto 10px; }
+  .scr-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .scr-head b { font-size:15px; }
+  .scr-head small { display:block; color:var(--muted); font-size:11px; font-weight:600; }
+  .avatar { width:34px; height:34px; border-radius:12px; background:var(--or-soft); display:grid; place-items:center; }
+  .mapcard { border-radius:20px; overflow:hidden; background:var(--g900); position:relative; }
+  .mapcard svg { display:block; width:100%; height:auto; }
+  .route { stroke-dasharray:5 8; }
+  .ring { transform-box:fill-box; transform-origin:center; }
+  .maplabel { position:absolute; left:10px; bottom:10px; background:rgba(255,255,255,.95); border-radius:12px; padding:6px 10px; font-size:11px; font-weight:700; display:flex; align-items:center; gap:6px; }
+  .maplabel i { width:8px; height:8px; border-radius:50%; background:var(--or); }
+  .tasks { margin-top:10px; display:grid; gap:8px; }
+  .task { display:flex; align-items:center; gap:10px; background:#fff; border-radius:14px; padding:9px 10px; font-size:12.5px; font-weight:700; }
+    .task .ti { width:30px; height:30px; border-radius:10px; display:grid; place-items:center; background:var(--g100); flex:none; }
+  .task .ti.o { background:var(--or-soft); }
+  .task .ti svg { width:16px; height:16px; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .task small { display:block; font-weight:600; color:var(--muted); font-size:10.5px; }
+  .task .ok { margin-left:auto; width:20px; height:20px; border-radius:50%; background:var(--g600); display:grid; place-items:center; }
+  .tabbar { position:absolute; left:10px; right:10px; bottom:10px; height:54px; border-radius:18px; background:var(--g900); display:flex; justify-content:space-around; align-items:center; }
+  .tabbar span { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; }
+  .tabbar span.on { background:rgba(255,255,255,.1); }
+  .tabbar svg { width:19px; height:19px; fill:none; stroke:rgba(255,255,255,.6); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .tabbar span.on svg { stroke:var(--or); }
+  .float { position:absolute; background:#fff; border-radius:18px; padding:12px 14px; box-shadow:var(--shadow); display:flex; align-items:center; gap:10px; font-weight:700; font-size:13.5px; }
+  .float small { display:block; color:var(--muted); font-size:11px; font-weight:600; }
+  .float .fi { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; }
+  .float .fi svg { width:19px; height:19px; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .float.f1 { left:0; top:18%; }
+  .float.f2 { right:0; bottom:16%; }
+
+  /* sections */
+  section { padding:80px 0; }
+  .eyebrow { font-size:13px; font-weight:800; color:var(--or); text-transform:uppercase; letter-spacing:.12em; }
+  h2 { font-size:40px; line-height:1.1; letter-spacing:-.035em; margin:10px 0 36px; font-weight:800; }
+  .bento { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .tile { background:var(--card); border-radius:24px; padding:26px; box-shadow:var(--shadow); transition:transform .25s, box-shadow .25s; position:relative; overflow:hidden; }
+  .tile:hover { transform:translateY(-4px); box-shadow:0 1px 2px rgba(15,31,23,.04), 0 24px 44px -22px rgba(15,31,23,.4); }
+  .tile .ic { width:52px; height:52px; border-radius:16px; display:grid; place-items:center; background:var(--g100); margin-bottom:18px; transition:transform .25s; }
+  .tile:hover .ic { transform:rotate(-6deg) scale(1.06); }
+  .tile .ic svg { width:26px; height:26px; stroke:var(--g800); fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .tile h3 { font-size:19px; margin:0 0 6px; letter-spacing:-.015em; }
+  .tile p { margin:0; color:var(--muted); font-size:15px; }
+  .tile .n { position:absolute; top:22px; right:24px; font-size:13px; font-weight:800; color:#c9d5cc; }
+  .tile.dark { background:linear-gradient(155deg, var(--g600), var(--g800) 45%, var(--g900)); color:#fff; }
+  .tile.dark p { color:rgba(255,255,255,.75); }
+  .tile.dark .ic { background:rgba(255,255,255,.12); }
+  .tile.dark .ic svg { stroke:var(--or); }
+  .tile.dark .n { color:rgba(255,255,255,.35); }
+  .tile.dark::after { content:""; position:absolute; right:-40px; bottom:-40px; width:150px; height:150px; border-radius:50%; border:22px solid rgba(249,115,22,.2); }
+  .tile.orange .ic { background:var(--or-soft); }
+  .tile.orange .ic svg { stroke:var(--or); }
+
+  .partner { display:flex; gap:20px; align-items:center; margin-top:16px; background:#fff; border-radius:24px; padding:22px 26px; box-shadow:var(--shadow); }
+  .partner .badge { flex:none; font-weight:800; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:#fff; background:var(--or); border-radius:12px; padding:9px 13px; }
+  .partner p { margin:0; color:var(--muted); }
+
+  .careers .box { position:relative; overflow:hidden; border-radius:32px; background:linear-gradient(150deg, #1f7a45 0%, var(--g800) 40%, var(--g900) 100%); color:#fff; display:grid; grid-template-columns:1.1fr .9fr; gap:36px; align-items:center; padding:54px; }
+  .careers .box::before { content:""; position:absolute; width:340px; height:340px; border-radius:50%; border:44px solid rgba(249,115,22,.16); right:-120px; top:-140px; }
+  .careers .eyebrow { color:#fdba74; }
+  .careers h2 { color:#fff; margin-bottom:10px; }
+  .careers p { color:rgba(255,255,255,.78); font-size:18px; margin:0 0 26px; }
+  .perks { list-style:none; margin:0; padding:0; display:grid; gap:10px; position:relative; }
+  .perks li { background:rgba(255,255,255,.08); border-radius:16px; padding:14px 16px; display:flex; gap:12px; align-items:center; font-weight:600; transition:background .2s, transform .2s; }
+  .perks li:hover { background:rgba(255,255,255,.14); transform:translateX(4px); }
+  .perks b { flex:none; width:28px; height:28px; border-radius:9px; background:var(--or); display:grid; place-items:center; }
+  .perks b svg { width:15px; height:15px; stroke:#fff; fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+
+  .assoc { padding-top:0; }
+  .assoc .box { display:flex; justify-content:space-between; align-items:center; gap:24px; flex-wrap:wrap; background:#fff; border-radius:28px; padding:28px 32px; box-shadow:var(--shadow); }
+  .assoc .who { display:flex; align-items:center; gap:18px; }
+  .assoc .who .ic { flex:none; width:56px; height:56px; border-radius:18px; background:var(--or-soft); display:grid; place-items:center; }
+  .assoc .who .ic svg { width:28px; height:28px; stroke:var(--or); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .assoc h2 { font-size:26px; margin:0 0 2px; }
+  .assoc p { margin:0; color:var(--muted); }
+
+  footer { color:var(--muted); font-size:14px; padding:10px 0 40px; }
+  footer .wrap { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; border-top:1px solid #dbe3dd; padding-top:26px; }
+  footer nav { display:flex; gap:18px; flex-wrap:wrap; }
+  footer a { color:var(--muted); text-decoration:none; } footer a:hover { color:var(--g800); }
+
+
+  @media (max-width:980px) {
+    .hero .wrap, .careers .box { grid-template-columns:1fr; }
+    .hero .wrap { padding-top:24px; gap:24px; }
+    .bento { grid-template-columns:1fr 1fr; }
+    h1 { font-size:46px; } h2 { font-size:34px; }
+    .careers .box { padding:38px; }
+  }
+  @media (max-width:640px) {
+    .wrap { padding:0 16px; }
+    .topbar .wrap { height:64px; }
+    .brand { font-size:13px; letter-spacing:.04em; gap:8px; } .mark { width:30px; height:30px; border-radius:10px; }
+    .nav { padding:4px; gap:2px; border-radius:14px; } .nav a { padding:8px 10px; font-size:13px; } .nav .hide-sm { display:none; }
+    h1 { font-size:38px; } h2 { font-size:29px; margin-bottom:24px; }
+    .lead { font-size:16.5px; }
+    .ctas .btn { flex:1 1 auto; }
+    section { padding:56px 0; }
+    .bento { grid-template-columns:1fr; gap:12px; }
+    .phone { width:268px; }
+    .float { padding:9px 11px; font-size:12px; } .float .fi { width:30px; height:30px; }
+    .float.f1 { left:0; } .float.f2 { right:0; }
+    .partner { flex-direction:column; align-items:flex-start; }
+    .careers .box { padding:28px 22px; border-radius:26px; }
+    .assoc .box { padding:22px; }
+    .assoc .btn { width:100%; }
+  }
+
+  /* ===== DARK PREVIEW ===== */
+  :root {
+    --bg:#0a120e; --card:#111c16; --ink:#eef3ef; --muted:#93a69b; --line:#1e2d25;
+    --g100:rgba(52,192,106,.14); --g600:#34c06a; --or-soft:rgba(249,115,22,.15);
+    --shadow:0 0 0 1px rgba(255,255,255,.06), 0 18px 40px -24px rgba(0,0,0,.8);
+  }
+  a { color:#4ade80; }
+  .topbar { background:rgba(10,18,14,.82); border-bottom:1px solid rgba(255,255,255,.05); }
+  .nav, .pill, .float, .partner, .assoc .box, .btn.ghost { background:var(--card); color:var(--ink); }
+  .nav a:hover { background:rgba(255,255,255,.06); }
+  .nav a.cta { background:var(--or); }
+  .nav a.cta:hover { background:#fb8a3c; }
+  .btn { background:#1f7a45; border-color:#1f7a45; }
+  .blob { background:radial-gradient(circle, rgba(52,192,106,.22), transparent 65%); }
+  .phone { background:#000; box-shadow:0 40px 80px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.1); }
+  .notch { background:#000; }
+  .screen { background:#0f1a14; }
+  .task { background:#16241c; color:var(--ink); }
+  .maplabel { background:rgba(10,18,14,.9); color:var(--ink); }
+  .mapcard { background:#0d2a1b; }
+  .tabbar { background:#07100b; border:1px solid rgba(255,255,255,.06); }
+  .float .fi { background:var(--or-soft) !important; }
+  .float.f2 .fi { background:var(--g100) !important; }
+  svg[stroke="#14532d"] { stroke:#4ade80; }
+  .tile .ic svg { stroke:#4ade80; }
+  .tile .n { color:#2c3e34; }
+  .tile:hover { box-shadow:0 0 0 1px rgba(255,255,255,.1), 0 24px 44px -22px rgba(0,0,0,.9); }
+  .tile.dark { background:linear-gradient(155deg, #1f7a45, #14532d 45%, #0b3320); }
+  .careers .box { box-shadow:0 0 0 1px rgba(255,255,255,.08); }
+  .partner .badge { color:#fff; }
+  footer .wrap { border-top-color:var(--line); }
+  footer a:hover { color:#4ade80; }
+  .preview-note { background:var(--or); color:#fff; text-align:center; font-size:13px; font-weight:700; padding:7px 12px; }
+</style>
+</head>
+<body>
+<div class="preview-note">Dark theme preview: not the live homepage</div>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="VOS Logistics home">
+      <span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+      VOS Logistics
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a class="hide-sm" href="#services">What we do</a>
+      <a href="../careers/">Careers</a>
+      <a class="cta" href="../portal/">Associate login</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <div class="pill"><i>Lime partner</i>Field operations · Austin, TX</div>
+        <h1 >Keeping Austin's scooters <em>charged</em>, safe and ready to ride.</h1>
+        <p class="lead">VOS Logistics runs field operations for Lime's e-scooter fleet in Austin: battery swaps, rebalancing and fleet care, day and night.</p>
+        <div class="ctas">
+          <a class="btn" href="#services">See what we do <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn or" href="../careers/">Join the team</a>
+        </div>
+      </div>
+
+      <div class="stage" aria-hidden="true">
+        <div class="blob"></div>
+        <div class="phone">
+          <div class="screen">
+            <div class="notch"></div>
+            <div class="scr-head">
+              <div><small>Tonight's route</small><b>Downtown zone</b></div>
+              <span class="avatar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+            </div>
+            <div class="mapcard">
+              <svg viewBox="0 0 260 190" xmlns="http://www.w3.org/2000/svg">
+                <defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(255,255,255,.05)"/></pattern></defs>
+                <rect width="260" height="190" fill="url(#g)"/>
+                <path d="M-10 150 C 50 130, 90 170, 150 150 S 230 120, 270 136" fill="none" stroke="rgba(120,200,160,.18)" stroke-width="12" stroke-linecap="round"/>
+                <g stroke="rgba(255,255,255,.08)" stroke-width="6" fill="none" stroke-linecap="round"><path d="M40 0V190M110 0V190M180 0V190M230 0V190M0 40H260M0 95H260M0 125H260"/></g>
+                <path id="rp" d="M40 40 H110 V95 H180 V40 H230 V125 H180 V95 H110 V40 H40 Z" fill="none" stroke="rgba(249,115,22,.18)" stroke-width="8" stroke-linejoin="round"/>
+                <path class="route" d="M40 40 H110 V95 H180 V40 H230 V125 H180" fill="none" stroke="#f97316" stroke-width="2.6" stroke-linecap="round"/>
+                
+                
+                <g fill="#0b3320" stroke-width="2.5"><circle cx="40" cy="40" r="5.5" stroke="#86efac"/><circle cx="110" cy="95" r="5.5" stroke="#fdba74"/><circle cx="180" cy="40" r="5.5" stroke="#86efac"/><circle cx="230" cy="125" r="5.5" stroke="#86efac"/><circle cx="180" cy="125" r="5.5" stroke="#fdba74"/></g>
+                <circle cx="180" cy="95" r="11" fill="rgba(249,115,22,.25)"/>
+                <circle cx="180" cy="95" r="5.5" fill="#fff"/>
+                <g fill="#86efac"><circle cx="70" cy="70" r="2.5"/><circle cx="150" cy="60" r="2.5"/><circle cx="205" cy="105" r="2.5"/></g>
+              </svg>
+              <div class="maplabel"><i></i>On route</div>
+            </div>
+            <div class="tasks">
+              <div class="task"><span class="ti"><svg viewBox="0 0 24 24" stroke="#14532d"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M11 9l-2 3h3l-2 3"/></svg></span><span>Battery swap<small>Congress Ave</small></span><span class="ok"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span></div>
+              <div class="task"><span class="ti o"><svg viewBox="0 0 24 24" stroke="#f97316"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></span><span>Rebalance<small>To 6th Street</small></span><span class="ok"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span></div>
+              <div class="task"><span class="ti"><svg viewBox="0 0 24 24" stroke="#14532d"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span>Drop-off<small>Lady Bird Lake</small></span></div>
+            </div>
+            <div class="tabbar">
+              <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+              <span class="on"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+              <span><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+              <span><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>
+            </div>
+          </div>
+        </div>
+        <div class="float f1"><span class="fi" style="background:#fff1e6"><svg viewBox="0 0 24 24" stroke="#f97316"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><span><small>Battery swaps</small>Day &amp; night</span></div>
+        <div class="float f2"><span class="fi" style="background:#e5f1e8"><svg viewBox="0 0 24 24" stroke="#14532d"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></span><span><small>Rebalancing</small>Where riders are</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="services">
+    <div class="wrap">
+      <div class="eyebrow">What we do</div>
+      <h2 >Our services</h2>
+      <div class="bento">
+        <div class="tile dark"><span class="n">01</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M11 9l-2 3h3l-2 3"/></svg></div>
+          <h3>Battery swaps</h3><p>Low batteries swapped for charged ones on the street.</p>
+        </div>
+        <div class="tile orange"><span class="n">02</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></div>
+          <h3>Rebalancing</h3><p>Scooters moved to high-demand areas based on rider activity.</p>
+        </div>
+        <div class="tile"><span class="n">03</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+          <h3>Deployment &amp; drop-offs</h3><p>Scooters placed in approved spots, following city and Lime rules.</p>
+        </div>
+        <div class="tile"><span class="n">04</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div>
+          <h3>Retrievals</h3><p>Damaged, badly parked or out-of-area scooters picked up.</p>
+        </div>
+        <div class="tile orange"><span class="n">05</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div>
+          <h3>Fleet care</h3><p>Quick service tasks, tidy parking and safety checks.</p>
+        </div>
+        <div class="tile dark"><span class="n">06</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4M9 7h6M9 11h4"/></svg></div>
+          <h3>Tracked &amp; reported</h3><p>Every task logged in the Lime ops app; issues reported on the spot.</p>
+        </div>
+      </div>
+      <div class="partner">
+        <span class="badge">Lime partner</span>
+        <p>VOS Logistics is Lime's operations partner in Austin. Lime is the world's largest shared e-scooter and e-bike company, with over a billion rides in about 230 cities.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="careers" id="careers" style="padding-top:0">
+    <div class="wrap">
+      <div class="box">
+        <div style="position:relative">
+          <div class="eyebrow">Careers · Now hiring</div>
+          <h2>Become a Field Operations Associate</h2>
+          <p>Have a truck, van or SUV? Flexible shifts, paid weekly.</p>
+          <div class="ctas">
+            <a class="btn or" href="../careers/">See the job &amp; apply <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            <a class="btn white" href="../careers/#apply">Apply now</a>
+          </div>
+        </div>
+        <ul class="perks">
+          <li><b><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></b>$400–$1,000+/week, paid weekly</li>
+          <li><b><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></b>Set your own weekly shifts (20-hour minimum)</li>
+          <li><b><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></b>Room to grow into lead roles</li>
+          <li><b><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></b>Independent contractor (1099) in Austin, TX</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="assoc" id="login">
+    <div class="wrap">
+      <div class="box">
+        <div class="who">
+          <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>
+          <div><h2>Already on the team?</h2><p>Pick up shifts, see earnings and manage documents.</p></div>
+        </div>
+        <a class="btn" href="../portal/">Associate login <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 VOS Logistics · Austin, Texas</span>
+    <nav aria-label="Footer">
+      <a href="#services">What we do</a>
+      <a href="../careers/">Careers</a>
+      <a href="../portal/">Associate login</a>
+      <a href="../privacy/">Privacy notice</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>
