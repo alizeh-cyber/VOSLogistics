@@ -25,11 +25,10 @@
   function showAuth(mode, msg) {
     stopLive(); setWho();
     var t = { login: "Log in", signup: "Create your account", forgot: "Reset your password" }[mode];
-    var h = '<div class="card"><div class="eyebrow">VOS Logistics associates</div><h1>' + t + "</h1>";
-    if (mode === "login") h += '<p class="muted">Log in to see the shift schedule and sign up for shifts.</p>';
+    var h = '<div class="card"><h1>' + t + "</h1>";
     if (mode === "signup") h += '<p class="muted">Create your account, sign your contractor agreement, then start picking shifts. Use the email you gave VOS.</p>';
     if (mode === "forgot") {
-      app.innerHTML = '<div class="card"><div class="eyebrow">VOS Logistics associates</div><h1>Forgot your password?</h1>' +
+      app.innerHTML = '<div class="card"><h1>Forgot your password?</h1>' +
         "<p>Text your VOS lead and ask for a temporary password. Log in with it, then change it under <b>My details</b> in your dashboard.</p>" +
         '<button class="btn ghost" id="backLogin">Back to log in</button></div>';
       $("backLogin").onclick = function () { showAuth("login"); };
