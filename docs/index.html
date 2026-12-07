@@ -3,316 +3,316 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lime Field Operations Associate (Austin) – VOS Logistics | $400–$1,000+/week</title>
-<meta name="description" content="VOS Logistics, Lime's operations partner in Austin, is hiring Field Operations Associates. $400–$1,000+/week, paid weekly, 20+ hrs/week. Apply online.">
+<title>VOS Logistics – Field operations for shared scooters in Austin, TX</title>
+<meta name="description" content="VOS Logistics is Lime's field operations partner in Austin. Our local team swaps batteries, rebalances and cares for the city's shared e-scooter fleet, day and night.">
 <link rel="canonical" href="https://voslogisticstx.com/">
+<meta property="og:title" content="VOS Logistics – Field operations for shared scooters in Austin">
+<meta property="og:description" content="Lime's field operations partner in Austin. We keep the fleet charged, safe and where riders need it.">
+<meta property="og:url" content="https://voslogisticstx.com/">
+<meta property="og:type" content="website">
 <script type="application/ld+json">
-{
-  "@context": "https://schema.org/",
-  "@type": "JobPosting",
-  "title": "Lime Field Operations Associate (Austin)",
-  "description": "<p>VOS Logistics | $400–$1,000+/week, paid weekly | 20+ hrs/week</p><p>VOS Logistics is Lime’s operations partner in Austin. We keep the city’s e-scooter fleet charged, in good shape, and where riders need it. Lime is the world’s largest shared e-scooter and e-bike company, with over a billion rides across about 230 cities. Lime recently went public, and as it grows, we’re growing with it.</p><p>We’re building a dependable local team and want people who can work hard.</p><p><strong>What you’ll do</strong></p><ul><li>Swap batteries on e-scooters across your assigned zones</li><li>Move scooters to high-demand areas based on rider activity</li><li>Keep the fleet clean, safe, and ready to ride</li><li>Use the Lime ops app to track tasks and report issues</li></ul><p><strong>What we’re looking for</strong></p><ul><li>Reliable truck, van, SUV, or vehicle with a rack or trailer</li><li>A smartphone</li><li>Able to lift 50+ lbs regularly</li><li>Available at least 20 hours per week on a consistent schedule</li><li>Dependable, self-directed, and comfortable working independently</li></ul><p><strong>What you get</strong></p><ul><li>$400–$1,000+/week, paid weekly</li><li>Flexible scheduling: you set your weekly hours with us, with a 20-hour minimum</li><li>A steady role with a growing company</li><li>Room to move up as the team expands. Top performers will be first in line for lead and higher-responsibility roles.</li></ul><p>Please note that this role might involve night and early morning shifts.</p>",
-  "datePosted": "2026-11-20",
-  "validThrough": "2027-02-20T23:59:00-06:00",
-  "employmentType": "CONTRACTOR",
-  "hiringOrganization": {
-    "@type": "Organization",
-    "name": "VOS Logistics"
-  },
-  "jobLocation": {
-    "@type": "Place",
-    "address": {
-      "@type": "PostalAddress",
-      "addressLocality": "Austin",
-      "addressRegion": "TX",
-      "addressCountry": "US"
-    }
-  },
-  "baseSalary": {
-    "@type": "MonetaryAmount",
-    "currency": "USD",
-    "value": {
-      "@type": "QuantitativeValue",
-      "minValue": 400,
-      "maxValue": 1000,
-      "unitText": "WEEK"
-    }
-  },
-  "directApply": true
-}
+{ "@context": "https://schema.org", "@type": "Organization", "name": "VOS Logistics", "url": "https://voslogisticstx.com/",
+  "description": "Field operations partner for Lime's shared e-scooter fleet in Austin, Texas.",
+  "areaServed": { "@type": "City", "name": "Austin, TX" } }
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#14181d; --muted:#5d6670; --line:#e3e6ea; --soft:#f6f7f9; --accent:#2f5d1e; --accent-ink:#ffffff; --err:#b3261e; }
+  :root { --ink:#14181d; --muted:#5d6670; --line:#e3e6ea; --soft:#f5f7f3; --accent:#2f5d1e; --accent-2:#3f7d1c; --lime:#9bd23c; --deep:#16240f; }
   * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
   body { margin:0; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:#fff; line-height:1.6; font-size:16px; -webkit-font-smoothing:antialiased; }
-  .topbar { border-bottom:1px solid var(--line); }
-  .topbar .wrap { display:flex; align-items:center; justify-content:space-between; height:60px; }
-  .brand { font-weight:700; letter-spacing:.06em; font-size:14px; text-transform:uppercase; }
-  .brand span { color:var(--muted); font-weight:500; letter-spacing:.02em; text-transform:none; margin-left:10px; }
-  .wrap { max-width:1040px; margin:0 auto; padding:0 24px; }
-  .hero { padding:48px 0 36px; border-bottom:1px solid var(--line); }
-  .eyebrow { font-size:13px; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:.08em; }
-  .hero h1 { margin:10px 0 12px; font-size:40px; line-height:1.15; font-weight:700; letter-spacing:-.02em; }
-  .meta { color:var(--muted); font-size:15px; display:flex; flex-wrap:wrap; gap:6px 18px; }
-  .meta span + span::before { content:"·"; margin-right:18px; color:#b8bec5; }
-  .btn { display:inline-block; background:var(--accent); color:var(--accent-ink); padding:12px 22px; border-radius:6px; font-weight:600; font-size:15px; text-decoration:none; border:none; cursor:pointer; }
-  .btn:hover { filter:brightness(1.08); }
-  .hero .btn { margin-top:24px; }
-  .layout { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:56px; padding:40px 0 80px; }
-  article section { padding:0 0 28px; margin:0 0 28px; border-bottom:1px solid var(--line); }
-  article section:last-of-type { border-bottom:none; }
-  h2 { font-size:20px; font-weight:600; margin:0 0 10px; letter-spacing:-.01em; }
-  p { margin:0 0 12px; }
-  ul { padding-left:20px; margin:6px 0; } li { margin:4px 0; }
-  table { border-collapse:collapse; width:100%; margin:12px 0 14px; font-size:15px; }
-  th, td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); }
-  th { font-weight:600; color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.04em; border-bottom:1px solid #cfd4da; }
-  .note { font-size:13px; color:var(--muted); }
-  aside .panel { position:sticky; top:24px; border:1px solid var(--line); border-radius:8px; padding:22px; }
-  aside dl { margin:0 0 20px; }
-  aside dt { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; margin-top:14px; }
-  aside dt:first-child { margin-top:0; }
-  aside dd { margin:2px 0 0; font-weight:500; }
-  aside .btn { width:100%; text-align:center; }
-  #apply { scroll-margin-top:20px; }
-  .fs { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; margin:28px 0 0; padding-top:20px; border-top:1px solid var(--line); }
-  .fs:first-child { margin-top:0; padding-top:0; border-top:none; }
-  input[type=date] { width:100%; padding:10px 12px; font-size:16px; border:1px solid #cfd4da; border-radius:6px; font-family:inherit; background:#fff; color:var(--ink); }
-  .formbox { background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:26px; }
-  label { display:block; font-weight:500; font-size:14px; margin:16px 0 6px; }
-  input[type=text], input[type=email], input[type=tel], select, textarea { width:100%; padding:11px 12px; font-size:16px; border:1px solid #cfd4da; border-radius:6px; font-family:inherit; background:#fff; color:var(--ink); }
-  textarea { min-height:80px; }
-  input:focus, select:focus, textarea:focus { outline:2px solid rgba(47,93,30,.25); border-color:var(--accent); }
-  .row { display:flex; gap:14px; } .row > div { flex:1; }
-  .days, .yn { display:flex; flex-wrap:wrap; gap:8px; }
-  .days label, .yn label { display:flex; align-items:center; gap:7px; font-weight:500; margin:0; background:#fff; border:1px solid #cfd4da; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:14px; }
-  .days label:has(input:checked), .yn label:has(input:checked) { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
-  input[type=checkbox], input[type=radio] { width:16px; height:16px; accent-color:var(--accent); margin:0; }
-  button.primary { width:100%; margin-top:24px; padding:14px; font-size:16px; }
-  button.primary:disabled { opacity:.55; cursor:default; }
-  .error { color:var(--err); font-size:14px; margin-top:10px; min-height:1em; }
-  .hidden { display:none; }
-  .done { text-align:center; padding:20px 0; }
-  footer { border-top:1px solid var(--line); color:var(--muted); font-size:13px; padding:22px 0 30px; }
-  @media (max-width:860px) {
-    .layout { grid-template-columns:1fr; gap:0; padding-top:28px; }
-    aside { order:-1; margin-bottom:28px; } aside .panel { position:static; } aside .btn { display:none; } aside dl { margin:0; }
-    .hero { padding:32px 0 26px; } .hero h1 { font-size:30px; }
+  a { color:var(--accent); }
+  .wrap { max-width:1120px; margin:0 auto; padding:0 24px; }
+  .btn { display:inline-flex; align-items:center; gap:8px; background:var(--accent); color:#fff; padding:13px 22px; border-radius:8px; font-weight:600; font-size:15px; text-decoration:none; border:1px solid var(--accent); white-space:nowrap; }
+  .btn:hover { filter:brightness(1.1); }
+  .btn.ghost { background:transparent; color:var(--accent); }
+  .btn.light { background:#fff; color:var(--deep); border-color:#fff; }
+  .btn.outline-light { background:transparent; color:#fff; border-color:rgba(255,255,255,.55); }
+
+  /* top bar */
+  .topbar { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.94); backdrop-filter:saturate(1.4) blur(8px); border-bottom:1px solid var(--line); }
+  .topbar .wrap { display:flex; align-items:center; justify-content:space-between; height:64px; gap:16px; }
+  .brand { white-space:nowrap; display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.06em; font-size:15px; text-transform:uppercase; color:var(--ink); text-decoration:none; }
+  .mark { width:30px; height:30px; border-radius:8px; background:var(--accent); display:grid; place-items:center; }
+  .nav { display:flex; align-items:center; gap:26px; font-size:15px; font-weight:500; }
+  .nav a:not(.btn) { color:var(--ink); text-decoration:none; }
+  .nav a:not(.btn):hover { color:var(--accent); }
+  .nav .btn { padding:9px 16px; font-size:14px; }
+
+  /* hero */
+  .hero { background:linear-gradient(180deg, var(--soft), #fff 85%); border-bottom:1px solid var(--line); }
+  .hero .wrap { display:grid; grid-template-columns:1.05fr .95fr; gap:48px; align-items:center; padding-top:64px; padding-bottom:64px; }
+  .eyebrow { font-size:13px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.1em; }
+  h1 { font-size:50px; line-height:1.07; letter-spacing:-.03em; margin:14px 0 18px; font-weight:800; }
+  h1 em { font-style:normal; color:var(--accent); }
+  .lead { font-size:19px; color:#38414a; max-width:34em; margin:0 0 28px; }
+  .ctas { display:flex; gap:12px; flex-wrap:wrap; }
+  .hero-art { position:relative; }
+  .hero-art svg { width:100%; height:auto; display:block; border-radius:18px; box-shadow:0 20px 50px -24px rgba(22,36,15,.45); }
+
+  /* sections */
+  section { padding:84px 0; }
+  .sec-head { max-width:640px; margin-bottom:40px; }
+  h2 { font-size:34px; line-height:1.15; letter-spacing:-.02em; margin:10px 0 12px; font-weight:800; }
+  .sec-head p { color:var(--muted); font-size:17px; margin:0; }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; }
+  .card { border:1px solid var(--line); border-radius:14px; padding:26px; background:#fff; transition:border-color .2s, transform .2s; }
+  .card:hover { border-color:#c9d6bf; transform:translateY(-2px); }
+  .icon { width:44px; height:44px; border-radius:11px; background:#eef5e6; display:grid; place-items:center; margin-bottom:16px; }
+  .icon svg { width:24px; height:24px; stroke:var(--accent); fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .card h3 { font-size:18px; margin:0 0 6px; letter-spacing:-.01em; }
+  .card p { margin:0; color:var(--muted); font-size:15px; }
+
+  .how { background:var(--soft); border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .how .wrap { display:grid; grid-template-columns:.9fr 1.1fr; gap:56px; align-items:start; }
+  .steps { list-style:none; margin:0; padding:0; counter-reset:s; }
+  .steps li { position:relative; padding:0 0 26px 60px; counter-increment:s; }
+  .steps li:last-child { padding-bottom:0; }
+  .steps li::before { content:counter(s); position:absolute; left:0; top:0; width:40px; height:40px; border-radius:50%; background:#fff; border:2px solid var(--accent); color:var(--accent); font-weight:800; display:grid; place-items:center; }
+  .steps li:not(:last-child)::after { content:""; position:absolute; left:19px; top:44px; bottom:4px; width:2px; background:#cfdcc4; }
+  .steps h3 { margin:6px 0 4px; font-size:18px; }
+  .steps p { margin:0; color:var(--muted); font-size:15px; }
+
+  .why { display:grid; grid-template-columns:repeat(4, 1fr); gap:20px; }
+  .why div { border-top:3px solid var(--accent); padding-top:16px; }
+  .why b { display:block; font-size:17px; margin-bottom:4px; }
+  .why span { color:var(--muted); font-size:15px; }
+
+  .partner { display:grid; grid-template-columns:auto 1fr; gap:28px; align-items:center; border:1px solid var(--line); border-radius:16px; padding:30px 34px; margin-top:48px; }
+  .partner .badge { font-weight:800; font-size:13px; letter-spacing:.1em; text-transform:uppercase; color:var(--accent); background:#eef5e6; border-radius:999px; padding:8px 14px; white-space:nowrap; }
+  .partner p { margin:0; color:#38414a; }
+
+  .careers { background:var(--deep); color:#fff; padding:0; }
+  .careers .wrap { display:grid; grid-template-columns:1.2fr .8fr; gap:40px; align-items:center; padding-top:72px; padding-bottom:72px; }
+  .careers .eyebrow { color:var(--lime); }
+  .careers h2 { color:#fff; }
+  .careers p { color:#cdd8c4; font-size:17px; margin:0 0 24px; }
+  .perks { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+  .perks li { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:14px 16px; display:flex; gap:12px; align-items:center; font-weight:500; }
+  .perks svg { flex:none; width:20px; height:20px; stroke:var(--lime); fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+
+  .assoc { padding:64px 0; }
+  .assoc .box { display:flex; justify-content:space-between; align-items:center; gap:24px; flex-wrap:wrap; border:1px solid var(--line); border-radius:16px; padding:30px 34px; background:linear-gradient(90deg,#fff, var(--soft)); }
+  .assoc h2 { font-size:26px; margin:0 0 6px; }
+  .assoc p { margin:0; color:var(--muted); }
+
+  footer { border-top:1px solid var(--line); color:var(--muted); font-size:14px; padding:28px 0 36px; }
+  footer .wrap { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  footer nav { display:flex; gap:18px; flex-wrap:wrap; }
+  footer a { color:var(--muted); text-decoration:none; } footer a:hover { color:var(--accent); }
+
+  @media (max-width:960px) {
+    .hero .wrap, .how .wrap, .careers .wrap { grid-template-columns:1fr; }
+    .hero .wrap { padding-top:40px; padding-bottom:48px; gap:36px; }
+    .grid { grid-template-columns:1fr 1fr; }
+    .why { grid-template-columns:1fr 1fr; }
+    h1 { font-size:40px; }
   }
-  @media (max-width:520px) { .meta { gap:4px 14px; } .meta span + span::before { display:none; } .meta span { background:var(--soft); border:1px solid var(--line); border-radius:4px; padding:2px 8px; font-size:13px; } .row { flex-direction:column; gap:0; } .formbox { padding:18px; } .brand span { display:none; } }
+  @media (max-width:640px) {
+    .nav .hide-sm { display:none; }
+    .nav { gap:16px; }
+    .brand { font-size:13px; letter-spacing:.04em; gap:8px; }
+    .mark { width:26px; height:26px; }
+    .nav .btn { padding:8px 12px; font-size:13px; }
+    h1 { font-size:34px; } h2 { font-size:28px; }
+    .lead { font-size:17px; }
+    section { padding:60px 0; }
+    .grid, .why { grid-template-columns:1fr; }
+    .partner { grid-template-columns:1fr; padding:24px; gap:14px; } .partner .badge { justify-self:start; }
+    .assoc .box { padding:24px; }
+    .ctas .btn { flex:1 1 auto; justify-content:center; }
+  }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } .card { transition:none; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="topbar"><div class="wrap"><div class="brand">VOS Logistics<span>Lime operations partner, Austin</span></div><a class="btn" href="#apply" style="padding:8px 16px;font-size:14px">Apply</a></div></div>
-  <div class="hero"><div class="wrap">
-    <div class="eyebrow">VOS Logistics · Now hiring</div>
-    <h1>Lime Field Operations Associate</h1>
-    <div class="meta"><span>Austin, TX</span><span>$400–$1,000+/week, paid weekly</span><span>20+ hrs/week</span><span>Independent contractor (1099)</span></div>
-    <a class="btn" href="#apply">Apply now</a>
-  </div></div>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="VOS Logistics home">
+      <span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+      VOS Logistics
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a class="hide-sm" href="#services">What we do</a>
+      <a class="hide-sm" href="#how">How we work</a>
+      <a href="careers/">Careers</a>
+      <a class="btn" href="portal/">Associate login</a>
+    </nav>
+  </div>
 </header>
 
-<main class="wrap">
-<div class="layout">
-<article>
-  <section>
-    <p>VOS Logistics is Lime’s operations partner in Austin. We keep the city’s e-scooter fleet charged, in good shape, and where riders need it. Lime is the world’s largest shared e-scooter and e-bike company, with over a billion rides across about 230 cities. Lime recently went public, and as it grows, we’re growing with it.</p>
-    <p>We’re building a dependable local team and want people who can work hard.</p>
-  </section>
-
-  <section>
-    <h2>What you’ll do</h2>
-    <ul>
-      <li>Swap batteries on e-scooters across your assigned zones</li>
-      <li>Move scooters to high-demand areas based on rider activity</li>
-      <li>Keep the fleet clean, safe, and ready to ride</li>
-      <li>Use the Lime ops app to track tasks and report issues</li>
-    </ul>
-  </section>
-
-  <section>
-    <h2>What we’re looking for</h2>
-    <ul>
-      <li>Reliable truck, van, SUV, or vehicle with a rack or trailer</li>
-      <li>A smartphone</li>
-      <li>Able to lift 50+ lbs regularly</li>
-      <li>Available at least 20 hours per week on a consistent schedule</li>
-      <li>Dependable, self-directed, and comfortable working independently</li>
-    </ul>
-  </section>
-
-  <section>
-    <h2>What you get</h2>
-    <ul>
-      <li>$400–$1,000+/week, paid weekly</li>
-      <li>Flexible scheduling: you set your weekly hours with us, with a 20-hour minimum</li>
-      <li>A steady role with a growing company</li>
-      <li>Room to move up as the team expands. Top performers will be first in line for lead and higher-responsibility roles.</li>
-    </ul>
-    <p class="note" style="margin-top:14px">Please note that this role might involve night and early morning shifts.</p>
-  </section>
-
-  <section id="apply">
-    <h2>Apply</h2>
-    <div class="formbox">
-    <div id="formView">
-      <p class="note">Takes about 3 minutes. If it's a fit, our hiring lead will reach out to schedule a call.</p>
-      <form id="applyForm" novalidate>
-        <h3 class="fs">Contact</h3>
-        <label for="fullName">Full name</label>
-        <input type="text" id="fullName" autocomplete="name">
-        <div class="row">
-          <div><label for="phone">Phone</label><input type="tel" id="phone" autocomplete="tel"></div>
-          <div><label for="email">Email</label><input type="email" id="email" autocomplete="email"></div>
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <div class="eyebrow">Lime's field operations partner · Austin, TX</div>
+        <h1>Keeping Austin's scooters <em>charged, safe and ready to ride.</em></h1>
+        <p class="lead">VOS Logistics runs day-to-day field operations for Lime's shared e-scooter fleet in Austin. Our local team swaps batteries, moves scooters to where riders need them, and keeps the fleet clean and safe, day and night.</p>
+        <div class="ctas">
+          <a class="btn" href="#services">See what we do</a>
+          <a class="btn ghost" href="careers/">Join the team</a>
         </div>
-        <label for="zip">Home ZIP code</label>
-        <input type="text" id="zip" inputmode="numeric" maxlength="5" autocomplete="postal-code" style="max-width:160px">
-
-        <h3 class="fs">Availability</h3>
-        <label for="hoursWeek">How many hours a week are you looking to work?</label>
-        <select id="hoursWeek">
-          <option value="">Choose one</option>
-          <option>20–25</option><option>25–30</option><option>30–40</option><option>40+</option>
-        </select>
-
-        <label>Which days can you work?</label>
-        <div class="days" id="days">
-          <label><input type="checkbox" value="Mon">Mon</label>
-          <label><input type="checkbox" value="Tue">Tue</label>
-          <label><input type="checkbox" value="Wed">Wed</label>
-          <label><input type="checkbox" value="Thu">Thu</label>
-          <label><input type="checkbox" value="Fri">Fri</label>
-          <label><input type="checkbox" value="Sat">Sat</label>
-          <label><input type="checkbox" value="Sun">Sun</label>
-        </div>
-
-        <label>Which times work for you?</label>
-        <div class="days" id="times">
-          <label><input type="checkbox" value="Early morning (4–8 AM)">Early morning (4–8 AM)</label>
-          <label><input type="checkbox" value="Daytime (8 AM–4 PM)">Daytime (8 AM–4 PM)</label>
-          <label><input type="checkbox" value="Evening (4 PM–midnight)">Evening (4 PM–midnight)</label>
-          <label><input type="checkbox" value="Overnight (midnight–4 AM)">Overnight (midnight–4 AM)</label>
-        </div>
-
-
-        <label for="startDate">Earliest start date</label>
-        <input type="date" id="startDate" style="max-width:220px">
-
-        <h3 class="fs">Vehicle and requirements</h3>
-        <label for="vehicle">What vehicle would you use?</label>
-        <select id="vehicle">
-          <option value="">Choose one</option>
-          <option>Pickup truck</option><option>Cargo van or minivan</option><option>SUV</option>
-          <option>Car with a rack or trailer</option><option>Other</option><option>I don't have a vehicle</option>
-        </select>
-
-        <label>Do you have a valid driver's license and auto insurance?</label>
-        <div class="yn">
-          <label><input type="radio" name="license" value="yes">Yes</label>
-          <label><input type="radio" name="license" value="no">No</label>
-        </div>
-
-        <label>Can you lift 50+ lbs regularly?</label>
-        <div class="yn">
-          <label><input type="radio" name="lift" value="yes">Yes</label>
-          <label><input type="radio" name="lift" value="no">No</label>
-        </div>
-
-        <label>Are you 18 or older?</label>
-        <div class="yn">
-          <label><input type="radio" name="adult" value="yes">Yes</label>
-          <label><input type="radio" name="adult" value="no">No</label>
-        </div>
-
-        <h3 class="fs">Final details</h3>
-        <label for="notes">Anything else you would like us to know? (optional)</label>
-        <textarea id="notes"></textarea>
-
-        <label for="heard">How did you hear about us? (optional)</label>
-        <select id="heard">
-          <option value="">Choose one</option>
-          <option>Google</option><option>Indeed</option><option>LinkedIn</option><option>WorkInTexas</option>
-          <option>Facebook</option><option>Craigslist</option><option>Friend or referral</option><option>Other</option>
-        </select>
-
-        <p style="font-size:13px;color:var(--muted);margin:0 0 10px">By submitting, you agree that VOS may use your information to review your application and contact you, as described in our <a href="privacy/" target="_blank" rel="noopener">privacy notice</a>.</p>
-        <button type="submit" class="btn primary" id="submitBtn">Submit application</button>
-        <div class="error" id="error"></div>
-      </form>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 520 400" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f3314"/><stop offset="1" stop-color="#2f5d1e"/></linearGradient>
+            <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="1"/></pattern>
+          </defs>
+          <rect width="520" height="400" fill="url(#bg)"/>
+          <rect width="520" height="400" fill="url(#grid)"/>
+          <!-- river -->
+          <path d="M-10 300 C 90 270, 160 330, 260 300 S 430 250, 530 280" fill="none" stroke="rgba(155,210,60,.18)" stroke-width="18" stroke-linecap="round"/>
+          <!-- streets -->
+          <g stroke="rgba(255,255,255,.14)" stroke-width="3" fill="none">
+            <path d="M60 0V400M180 0V400M330 0V400M450 0V400"/><path d="M0 80H520M0 170H520M0 240H520"/>
+          </g>
+          <!-- route -->
+          <path d="M60 80 H180 V170 H330 V80 H450 V240 H330" fill="none" stroke="#9bd23c" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round"/>
+          <!-- stops -->
+          <g fill="#9bd23c" stroke="#16240f" stroke-width="3">
+            <circle cx="60" cy="80" r="9"/><circle cx="180" cy="170" r="9"/><circle cx="330" cy="80" r="9"/><circle cx="450" cy="240" r="9"/><circle cx="330" cy="240" r="9"/>
+          </g>
+          <!-- van -->
+          <g transform="translate(250 152)">
+            <rect x="-30" y="0" width="52" height="30" rx="5" fill="#fff"/>
+            <path d="M22 8h14l10 12v10H22z" fill="#e6efd9"/>
+            <circle cx="-16" cy="32" r="7" fill="#16240f"/><circle cx="34" cy="32" r="7" fill="#16240f"/>
+            <rect x="-24" y="8" width="30" height="5" rx="2.5" fill="#9bd23c"/>
+          </g>
+          <!-- cards -->
+          <g font-family="Inter, Arial, sans-serif">
+            <rect x="24" y="300" width="188" height="70" rx="12" fill="#fff"/>
+            <rect x="40" y="318" width="34" height="34" rx="8" fill="#eef5e6"/>
+            <path d="M54 322l-6 13h6l-2 11 9-14h-6l2-10z" fill="#2f5d1e"/>
+            <text x="86" y="332" font-size="12" fill="#5d6670" font-weight="600">Battery swaps</text>
+            <text x="86" y="353" font-size="17" fill="#14181d" font-weight="800">Day &amp; night</text>
+            <rect x="266" y="24" width="230" height="70" rx="12" fill="#fff"/>
+            <rect x="282" y="42" width="34" height="34" rx="8" fill="#eef5e6"/>
+            <path d="M290 66l8-8 6 6 8-10" fill="none" stroke="#2f5d1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="328" y="56" font-size="12" fill="#5d6670" font-weight="600">Rebalancing</text>
+            <text x="328" y="77" font-size="17" fill="#14181d" font-weight="800">Where riders are</text>
+          </g>
+        </svg>
+      </div>
     </div>
-    <div id="doneView" class="done hidden">
-      <h2>Application sent</h2>
-      <p>Thanks for applying. If it's a fit, our hiring lead will reach out to schedule a call.</p>
-    </div>
-    </div>
-  </section>
-</article>
-<aside>
-  <div class="panel">
-    <dl>
-      <dt>Location</dt><dd>Austin, TX</dd>
-      <dt>Pay</dt><dd>$400–$1,000+/week, paid weekly</dd>
-      <dt>Hours</dt><dd>20+ hrs/week</dd>
-      <dt>Shifts</dt><dd>May include nights and early mornings</dd>
-      <dt>Type</dt><dd>Independent contractor (1099)</dd>
-    </dl>
-    <a class="btn" href="#apply">Apply now</a>
   </div>
-</aside>
-</div>
+
+  <section id="services">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">What we do</div>
+        <h2>Everything it takes to keep a shared fleet on the street</h2>
+        <p>Riders expect a charged, working scooter close by. That takes a team in the field every day. Here's the work we handle across Austin.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M11 9l-2 3h3l-2 3"/></svg></div>
+          <h3>Battery swaps</h3>
+          <p>We swap low batteries for fully charged ones in the field, so scooters stay available without leaving the street.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></div>
+          <h3>Rebalancing</h3>
+          <p>We move scooters to high-demand areas based on rider activity, so there's one where people actually need it.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+          <h3>Deployment &amp; drop-offs</h3>
+          <p>We place scooters in approved spots and neatly lined-up parking, following city and Lime rules.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div>
+          <h3>Retrievals</h3>
+          <p>We pick up scooters that are damaged, badly parked or out of service area, quickly and safely.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div>
+          <h3>Fleet care</h3>
+          <p>We handle quick service tasks, tidy up parking and check that scooters are clean, safe and ready to ride.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4M9 7h6M9 11h4"/></svg></div>
+          <h3>Tracked &amp; reported</h3>
+          <p>Every task is logged in the Lime operations app, and issues are reported on the spot, so nothing falls through the cracks.</p>
+        </div>
+      </div>
+
+      <div class="partner">
+        <span class="badge">Lime partner</span>
+        <p>Lime is the world's largest shared e-scooter and e-bike company, with over a billion rides in about 230 cities. VOS Logistics is Lime's local operations partner in Austin. As Lime grows here, we're growing with it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="how" id="how">
+    <div class="wrap">
+      <div class="sec-head" style="margin-bottom:0">
+        <div class="eyebrow">How we work</div>
+        <h2>A dependable local team, on a real schedule</h2>
+        <p>We plan shifts ahead, cover the hours riders need, and track the results every week.</p>
+        <div class="why" style="margin-top:36px;grid-template-columns:1fr 1fr">
+          <div><b>Local</b><span>Our associates live and work in Austin.</span></div>
+          <div><b>Around the clock</b><span>Shifts cover nights and early mornings.</span></div>
+          <div><b>Accountable</b><span>Every task is tracked and reviewed weekly.</span></div>
+          <div><b>Safety first</b><span>Careful driving, careful lifting and careful parking.</span></div>
+        </div>
+      </div>
+      <ol class="steps">
+        <li><h3>Plan the week</h3><p>Associates book 4-hour shifts in our scheduling portal, so the city is covered at the times riders need it.</p></li>
+        <li><h3>Work the zones</h3><p>Each shift, associates work their assigned zones in the Lime ops app: swapping batteries, moving scooters and handling pickups.</p></li>
+        <li><h3>Keep it clean and safe</h3><p>Scooters are parked properly, issues are reported right away, and damaged scooters come off the street.</p></li>
+        <li><h3>Review and improve</h3><p>Every week we review the completed tasks for the whole team and use that to plan the next week.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="careers" id="careers">
+    <div class="wrap">
+      <div>
+        <div class="eyebrow">Careers · Now hiring</div>
+        <h2>Become a Field Operations Associate</h2>
+        <p>Have a truck, van or SUV and want steady, flexible work? Join our Austin team and get paid weekly to keep the city moving.</p>
+        <div class="ctas">
+          <a class="btn light" href="careers/">See the job &amp; apply</a>
+          <a class="btn outline-light" href="careers/#apply">Apply now</a>
+        </div>
+      </div>
+      <ul class="perks">
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>$400–$1,000+/week, paid weekly</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Set your own weekly shifts (20-hour minimum)</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Room to grow into lead roles</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Independent contractor (1099) in Austin, TX</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="assoc" id="login">
+    <div class="wrap">
+      <div class="box">
+        <div>
+          <h2>Already on the team?</h2>
+          <p>Log in to pick up shifts, see your earnings and manage your documents.</p>
+        </div>
+        <a class="btn" href="portal/">Associate login</a>
+      </div>
+    </div>
+  </section>
 </main>
-<footer><div class="wrap">© 2026 VOS Logistics · Austin, Texas · <a href="privacy/">Privacy notice</a></div></footer>
 
-<script>
-const SUPABASE_URL = "https://xzlnzldolzqlhbqfgjeh.supabase.co";
-const SUPABASE_KEY = "sb_publishable_NqaGDUXVR33CekpHZyntFg_f-i5FDGy";
-const supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const $ = id => document.getElementById(id);
-const radio = n => (document.querySelector(`input[name="${n}"]:checked`) || {}).value;
-
-$("applyForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  const err = $("error"); err.textContent = "";
-  const v = id => $(id).value.trim();
-  const checked = id => [...document.querySelectorAll(`#${id} input:checked`)].map(x => x.value);
-  const yes = n => radio(n) === undefined ? null : radio(n) === "yes";
-  const days = checked("days"), times = checked("times");
-  const vehicle = $("vehicle").value;
-  const row = {
-    full_name: v("fullName"), phone: v("phone"), email: v("email"), zip_code: v("zip"),
-    hours_per_week: $("hoursWeek").value, days_available: days, preferred_times: times,
-    start_date: v("startDate") || null,
-    vehicle_type: vehicle, has_vehicle: !!vehicle && vehicle !== "I don't have a vehicle",
-    has_license_insurance: yes("license"), can_lift_50: yes("lift"), is_18_plus: yes("adult"),
-    can_do_20_hours: !!$("hoursWeek").value,
-    notes: v("notes") || null, heard_from: $("heard").value || null
-  };
-  if (!row.full_name || !row.phone || !row.email) return err.textContent = "Please add your name, phone and email.";
-  if (!/^\S+@\S+\.\S+$/.test(row.email)) return err.textContent = "Please enter a valid email.";
-  if (!/^\d{5}$/.test(row.zip_code)) return err.textContent = "Please enter your 5-digit ZIP code.";
-  if (!row.hours_per_week) return err.textContent = "Please choose how many hours a week you're looking for.";
-  if (!days.length) return err.textContent = "Please pick at least one day you can work.";
-  if (!times.length) return err.textContent = "Please pick at least one time of day that works.";
-  if (!row.start_date) return err.textContent = "Please add your earliest start date.";
-  if (!vehicle) return err.textContent = "Please choose the vehicle you'd use.";
-  if (row.has_license_insurance === null || row.can_lift_50 === null || row.is_18_plus === null) return err.textContent = "Please answer every yes/no question.";
-
-  const btn = $("submitBtn"); btn.disabled = true; btn.textContent = "Sending…";
-  const { error } = await supa.from("job_applications").insert(row);
-  if (error) {
-    console.error(error);
-    err.textContent = "Something went wrong. Please try again in a minute.";
-    btn.disabled = false; btn.textContent = "Submit application";
-    return;
-  }
-  $("formView").classList.add("hidden");
-  $("doneView").classList.remove("hidden");
-});
-</script>
+<footer>
+  <div class="wrap">
+    <span>© 2026 VOS Logistics · Austin, Texas</span>
+    <nav aria-label="Footer">
+      <a href="#services">What we do</a>
+      <a href="careers/">Careers</a>
+      <a href="portal/">Associate login</a>
+      <a href="privacy/">Privacy notice</a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>
