@@ -44,7 +44,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root { --ink:#14181d; --muted:#5d6670; --line:#e3e6ea; --soft:#f6f7f9; --accent:#2f5d1e; --accent-ink:#ffffff; --err:#b3261e; }
   * { box-sizing:border-box; }
@@ -110,6 +110,44 @@
     .hero { padding:32px 0 26px; } .hero h1 { font-size:30px; }
   }
   @media (max-width:520px) { .meta { gap:4px 14px; } .meta span + span::before { display:none; } .meta span { background:var(--soft); border:1px solid var(--line); border-radius:4px; padding:2px 8px; font-size:13px; } .row { flex-direction:column; gap:0; } .formbox { padding:18px; } .brand span { display:none; } }
+
+  /* VOS app theme: light, deep green + orange */
+  :root { --ink:#0f1f17; --muted:#5f7066; --line:#e3e9e4; --soft:#eef3ef; --accent:#14532d; --or:#f97316; --or-soft:#fff1e6; --shadow:0 1px 2px rgba(15,31,23,.04), 0 14px 36px -20px rgba(15,31,23,.3); }
+  body { font-family:"Plus Jakarta Sans",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--soft); }
+  .topbar { position:sticky; top:0; z-index:20; background:rgba(238,243,239,.88); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-bottom:0; }
+  .topbar .wrap { height:72px; }
+  .brand { display:inline-flex; align-items:center; gap:10px; font-weight:800; }
+  .brand::before { content:""; flex:none; width:32px; height:32px; border-radius:10px; background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f97316' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center/17px no-repeat; }
+  .nav { background:#fff; border-radius:16px; padding:5px; gap:4px; box-shadow:var(--shadow); }
+  .nav a { padding:8px 13px; border-radius:11px; font-weight:600; font-size:14.5px; }
+  .nav a[aria-current] { background:var(--soft); color:var(--accent); }
+  .nav .ghostbtn { background:var(--accent); color:#fff; border:0; border-radius:11px; padding:8px 13px; }
+  .hero { border-bottom:0; padding:40px 0 30px; }
+  .hero .wrap { max-width:992px; background:linear-gradient(150deg,#1f7a45 0%, var(--accent) 45%, #0b3320 100%); color:#fff; border-radius:30px; padding:44px 44px 40px; position:relative; overflow:hidden; }
+  .hero .wrap::after { content:""; position:absolute; right:-90px; top:-110px; width:300px; height:300px; border-radius:50%; border:40px solid rgba(249,115,22,.18); }
+  .hero .eyebrow { color:#fdba74; }
+  .hero h1 { letter-spacing:-.035em; font-weight:800; }
+  .meta { color:rgba(255,255,255,.8); }
+  .meta span + span::before { color:rgba(255,255,255,.35); }
+  .btn { border-radius:14px; font-weight:700; transition:transform .18s, box-shadow .18s; }
+  .btn:hover { filter:none; transform:translateY(-2px); box-shadow:0 12px 24px -12px rgba(20,83,45,.6); }
+  .hero .btn { background:var(--or); position:relative; z-index:1; }
+  .layout { padding-top:20px; }
+  article { background:#fff; border-radius:26px; padding:34px; box-shadow:var(--shadow); }
+  article section { border-bottom-color:var(--line); }
+  h2 { font-weight:800; letter-spacing:-.02em; }
+  aside .panel { border:0; border-radius:24px; background:#fff; box-shadow:var(--shadow); top:90px; }
+  aside dt { color:var(--or); }
+  .formbox { background:var(--soft); border:0; border-radius:22px; }
+  input[type=text], input[type=email], input[type=tel], input[type=date], select, textarea { border-radius:12px; border-color:#d6dfd8; }
+  input:focus, select:focus, textarea:focus { outline:3px solid rgba(31,122,69,.18); border-color:#1f7a45; }
+  .days label, .yn label { border-radius:12px; border-color:#d6dfd8; }
+  .days label:has(input:checked), .yn label:has(input:checked) { background:var(--accent); color:#fff; border-color:var(--accent); box-shadow:none; }
+  .days label:has(input:checked) input, .yn label:has(input:checked) input { accent-color:var(--or); }
+  button.primary { background:var(--or); border-color:var(--or); }
+  footer { border-top:0; }
+  @media (max-width:860px) { .hero .wrap { padding:30px 24px; border-radius:24px; } article { padding:22px; } }
+  @media (max-width:520px) { .hero { padding-top:12px; } .meta span { background:rgba(255,255,255,.12); border-color:transparent; color:#fff; } .nav { padding:4px; } .nav a { padding:7px 9px; } .brand::before { width:28px; height:28px; } }
 </style>
 </head>
 <body>

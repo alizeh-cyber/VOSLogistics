@@ -773,7 +773,7 @@
   }
   var cutPts = [];
   function renderCutChart() {
-    barChart("cutChart", cutPts, function (v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); }, "#2f5d8a", function (p) {
+    barChart("cutChart", cutPts, function (v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); }, "#f97316", function (p) {
       return "<b>" + esc(p.range) + "</b><br>VOS cut " + money(p.value) + " (" + p.pct + "% of gross)<br>Fees " + money(p.rent) + (p.bonus ? " − bonuses " + money(p.bonus) : "") + '<br><span class="muted">Click to open this week below</span>';
     });
   }
@@ -782,7 +782,7 @@
   function niceMax(v) { if (v <= 0) return 10; var m = Math.pow(10, Math.floor(Math.log10(v))), n = v / m; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * m; }
   function renderTTChart() {
     ttPts.forEach(function (p) { p.value = p.tasks; });
-    barChart("ttChart", ttPts, function (v) { return Number(v).toLocaleString("en-US"); }, "#3f7d1c", function (p) {
+    barChart("ttChart", ttPts, function (v) { return Number(v).toLocaleString("en-US"); }, "#1f7a45", function (p) {
       return "<b>" + esc(p.range) + "</b><br>" + Number(p.tasks).toLocaleString("en-US") + " team tasks<br>" + p.people + " people" + (p.people ? " · " + Number(p.per).toLocaleString("en-US") + " each" : "") + '<br><span class="muted">Click to open this week below</span>';
     });
   }

@@ -6,7 +6,7 @@
 <title>VOS Logistics – Field operations for shared scooters in Austin, TX</title>
 <meta name="description" content="VOS Logistics runs field operations for Lime's e-scooter fleet in Austin: battery swaps, rebalancing and fleet care, day and night.">
 <link rel="canonical" href="https://voslogisticstx.com/">
-<meta name="theme-color" content="#060d08">
+<meta name="theme-color" content="#eef3ef">
 <meta property="og:title" content="VOS Logistics – Field operations for shared scooters in Austin">
 <meta property="og:description" content="Lime's field operations partner in Austin: battery swaps, rebalancing and fleet care, day and night.">
 <meta property="og:url" content="https://voslogisticstx.com/">
@@ -18,186 +18,195 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg:#060d08; --panel:rgba(255,255,255,.035);
-    --line:rgba(255,255,255,.09); --line-2:rgba(163,230,53,.35);
-    --text:#e9f2e4; --muted:#93a38c; --lime:#a3e635; --lime-2:#65c42a; --teal:#2dd4bf;
-    --glow:0 0 0 1px rgba(163,230,53,.35), 0 10px 40px -10px rgba(163,230,53,.45);
+    --bg:#eef3ef; --card:#fff; --ink:#0f1f17; --muted:#5f7066; --line:#e3e9e4;
+    --g900:#0b3320; --g800:#14532d; --g600:#1f7a45; --g100:#e5f1e8;
+    --or:#f97316; --or-soft:#fff1e6;
+    --shadow:0 1px 2px rgba(15,31,23,.04), 0 14px 36px -20px rgba(15,31,23,.3);
   }
   * { box-sizing:border-box; }
-  html { scroll-behavior:smooth; background:var(--bg); }
-  body { margin:0; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--text); background:var(--bg); line-height:1.6; font-size:16px; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
-  a { color:var(--lime); }
-  .wrap { max-width:1160px; margin:0 auto; padding:0 24px; position:relative; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font-family:"Plus Jakarta Sans",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; font-size:16px; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+  a { color:var(--g600); }
+  .wrap { max-width:1160px; margin:0 auto; padding:0 24px; }
 
-  /* animated backdrop */
-  .backdrop { position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden; }
-  .backdrop .grid { position:absolute; inset:-80px; background-image:linear-gradient(rgba(163,230,53,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(163,230,53,.06) 1px, transparent 1px); background-size:56px 56px; animation:gridmove 18s linear infinite; mask-image:radial-gradient(ellipse 80% 60% at 50% 20%, #000 30%, transparent 75%); -webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 20%, #000 30%, transparent 75%); }
-  .orb { position:absolute; border-radius:50%; filter:blur(80px); opacity:.5; }
-  .orb.a { width:520px; height:520px; background:#2f7a12; top:-160px; left:-120px; animation:float 16s ease-in-out infinite; }
-  .orb.b { width:420px; height:420px; background:#0f766e; top:30%; right:-160px; opacity:.35; animation:float 20s ease-in-out infinite reverse; }
-  @keyframes gridmove { to { transform:translate(56px,56px); } }
-  @keyframes float { 0%,100% { transform:translate(0,0); } 50% { transform:translate(60px,40px); } }
-
-  /* buttons */
-  .btn { position:relative; display:inline-flex; align-items:center; gap:8px; background:var(--lime); color:#0a1405; padding:13px 22px; border-radius:10px; font-weight:700; font-size:15px; text-decoration:none; border:1px solid var(--lime); white-space:nowrap; transition:transform .2s, box-shadow .2s; overflow:hidden; }
-  .btn::after { content:""; position:absolute; inset:0; background:linear-gradient(120deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform:translateX(-120%); transition:transform .6s; }
-  .btn:hover { transform:translateY(-2px); box-shadow:var(--glow); }
-  .btn:hover::after { transform:translateX(120%); }
-  .btn.ghost { background:rgba(255,255,255,.03); color:var(--text); border-color:var(--line); backdrop-filter:blur(6px); }
-  .btn.ghost:hover { border-color:var(--line-2); }
-  .btn svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; transition:transform .2s; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--g800); color:#fff; padding:14px 22px; border-radius:14px; font-weight:700; font-size:15px; text-decoration:none; border:1px solid var(--g800); white-space:nowrap; transition:transform .18s, box-shadow .18s, background .18s; }
+  .btn:hover { transform:translateY(-2px); box-shadow:0 12px 24px -12px rgba(20,83,45,.7); }
+  .btn.or { background:var(--or); border-color:var(--or); }
+  .btn.or:hover { box-shadow:0 12px 24px -12px rgba(249,115,22,.8); }
+  .btn.ghost { background:#fff; color:var(--ink); border-color:var(--line); }
+  .btn.white { background:#fff; color:var(--g900); border-color:#fff; }
+  .btn svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; transition:transform .18s; }
   .btn:hover svg { transform:translateX(3px); }
 
   /* top bar */
-  .topbar { position:sticky; top:0; z-index:20; background:rgba(6,13,8,.6); backdrop-filter:saturate(1.6) blur(14px); -webkit-backdrop-filter:saturate(1.6) blur(14px); border-bottom:1px solid var(--line); }
-  .topbar .wrap { display:flex; align-items:center; justify-content:space-between; height:66px; gap:16px; }
-  .brand { display:flex; align-items:center; gap:10px; font-family:"Space Grotesk",Inter,sans-serif; font-weight:700; letter-spacing:.08em; font-size:15px; text-transform:uppercase; color:var(--text); text-decoration:none; white-space:nowrap; }
-  .mark { width:32px; height:32px; border-radius:9px; background:linear-gradient(135deg,var(--lime),var(--lime-2)); display:grid; place-items:center; box-shadow:0 0 20px rgba(163,230,53,.45); }
-  .nav { display:flex; align-items:center; gap:28px; font-size:15px; font-weight:500; }
-  .nav a:not(.btn) { color:var(--muted); text-decoration:none; position:relative; transition:color .2s; }
-  .nav a:not(.btn)::after { content:""; position:absolute; left:0; right:0; bottom:-6px; height:2px; background:var(--lime); transform:scaleX(0); transition:transform .25s; transform-origin:left; }
-  .nav a:not(.btn):hover { color:var(--text); }
-  .nav a:not(.btn):hover::after { transform:scaleX(1); }
-  .nav .btn { padding:9px 16px; font-size:14px; }
+  .topbar { position:sticky; top:0; z-index:20; background:rgba(238,243,239,.85); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  .topbar .wrap { display:flex; align-items:center; justify-content:space-between; height:72px; gap:16px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.06em; font-size:15px; text-transform:uppercase; color:var(--ink); text-decoration:none; white-space:nowrap; }
+  .mark { width:34px; height:34px; border-radius:11px; background:var(--g800); display:grid; place-items:center; }
+  .nav { display:flex; align-items:center; gap:6px; background:#fff; border-radius:16px; padding:5px; box-shadow:var(--shadow); }
+  .nav a { color:var(--ink); text-decoration:none; font-weight:600; font-size:14.5px; padding:9px 14px; border-radius:11px; transition:background .18s; }
+  .nav a:hover { background:var(--bg); }
+  .nav a.cta { background:var(--g800); color:#fff; }
+  .nav a.cta:hover { background:var(--g600); }
 
   /* hero */
-  .hero .wrap { display:grid; grid-template-columns:1.02fr .98fr; gap:56px; align-items:center; padding-top:76px; padding-bottom:84px; }
-  .status { display:inline-flex; align-items:center; gap:10px; font-size:12px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--lime); background:rgba(163,230,53,.08); border:1px solid rgba(163,230,53,.25); border-radius:999px; padding:7px 14px; }
-  .live { flex:none; width:8px; height:8px; border-radius:50%; background:var(--lime); animation:ping 1.8s infinite; }
-  @keyframes ping { 0% { box-shadow:0 0 0 0 rgba(163,230,53,.7); } 80%,100% { box-shadow:0 0 0 10px rgba(163,230,53,0); } }
-  h1 { font-family:"Space Grotesk",Inter,sans-serif; font-size:60px; line-height:1.02; letter-spacing:-.035em; margin:22px 0 20px; font-weight:700; }
-  h1 .grad { background:linear-gradient(90deg,var(--lime),var(--teal),var(--lime)); background-size:200% auto; -webkit-background-clip:text; background-clip:text; color:transparent; animation:shine 6s linear infinite; }
-  @keyframes shine { to { background-position:200% center; } }
-  .lead { font-size:19px; color:var(--muted); max-width:32em; margin:0 0 32px; }
+  .hero { overflow:hidden; }
+  .hero .wrap { display:grid; grid-template-columns:1.05fr .95fr; gap:40px; align-items:center; padding-top:40px; padding-bottom:70px; }
+  .pill { display:inline-flex; align-items:center; gap:10px; background:#fff; border-radius:999px; padding:7px 14px 7px 8px; font-size:13px; font-weight:700; box-shadow:var(--shadow); }
+  .pill i { font-style:normal; background:var(--or); color:#fff; border-radius:999px; padding:3px 10px; font-size:12px; }
+  h1 { isolation:isolate; font-size:58px; line-height:1.04; letter-spacing:-.04em; margin:22px 0 18px; font-weight:800; }
+  h1 em { font-style:normal; color:var(--g600); position:relative; white-space:nowrap; }
+  h1 em::after { content:""; position:absolute; left:0; right:0; bottom:.06em; height:.18em; background:var(--or); opacity:.85; border-radius:4px; z-index:-1; transform:scaleX(0); transform-origin:left; animation:under 1s .6s cubic-bezier(.2,.7,.2,1) forwards; }
+  @keyframes under { to { transform:scaleX(1); } }
+  .lead { font-size:18.5px; color:var(--muted); max-width:31em; margin:0 0 30px; }
   .ctas { display:flex; gap:12px; flex-wrap:wrap; }
 
-  /* hero visual */
-  .viz { position:relative; border-radius:22px; padding:1px; background:linear-gradient(140deg, rgba(163,230,53,.55), rgba(45,212,191,.15) 40%, rgba(255,255,255,.05) 70%, rgba(163,230,53,.35)); box-shadow:0 30px 80px -30px rgba(0,0,0,.8), 0 0 60px -20px rgba(163,230,53,.35); }
-  .viz-inner { position:relative; border-radius:21px; overflow:hidden; background:radial-gradient(120% 90% at 30% 20%, #10240f, #050b06 70%); }
-  .viz svg { display:block; width:100%; height:auto; }
-  .route { stroke-dasharray:6 10; animation:dash 1.2s linear infinite; }
-  @keyframes dash { to { stroke-dashoffset:-32; } }
-  .trace { stroke-dasharray:1400; stroke-dashoffset:1400; animation:draw 3s ease-out .3s forwards; }
-  @keyframes draw { to { stroke-dashoffset:0; } }
-  .node-ring { transform-box:fill-box; transform-origin:center; animation:ring 2.4s ease-out infinite; }
+  /* phone mockup */
+  .stage { position:relative; display:flex; justify-content:center; padding:10px 0; }
+  .blob { position:absolute; width:420px; height:420px; border-radius:50%; background:radial-gradient(circle, rgba(31,122,69,.22), transparent 65%); top:50%; left:50%; transform:translate(-50%,-50%); }
+  .phone { position:relative; width:300px; border-radius:42px; background:#0b1410; padding:11px; box-shadow:0 40px 80px -30px rgba(11,51,32,.55), 0 0 0 1px rgba(0,0,0,.06); animation:hover 6s ease-in-out infinite; }
+  @keyframes hover { 0%,100% { transform:translateY(0) rotate(-1.5deg); } 50% { transform:translateY(-12px) rotate(-1.5deg); } }
+  .screen { position:relative; border-radius:32px; overflow:hidden; background:var(--bg); padding:14px 14px 76px; }
+  .notch { width:90px; height:22px; border-radius:0 0 14px 14px; background:#0b1410; margin:-14px auto 10px; }
+  .scr-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .scr-head b { font-size:15px; }
+  .scr-head small { display:block; color:var(--muted); font-size:11px; font-weight:600; }
+  .avatar { width:34px; height:34px; border-radius:12px; background:var(--or-soft); display:grid; place-items:center; }
+  .mapcard { border-radius:20px; overflow:hidden; background:var(--g900); position:relative; }
+  .mapcard svg { display:block; width:100%; height:auto; }
+  .route { stroke-dasharray:5 8; animation:dash 1.1s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset:-26; } }
+  .ring { transform-box:fill-box; transform-origin:center; animation:ring 2.4s ease-out infinite; }
   @keyframes ring { 0% { transform:scale(.6); opacity:.9; } 100% { transform:scale(2.6); opacity:0; } }
-  .sweep { transform-origin:260px 200px; animation:spin 6s linear infinite; }
-  @keyframes spin { to { transform:rotate(360deg); } }
-  .chip { position:absolute; display:flex; align-items:center; gap:10px; background:rgba(8,18,10,.72); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border:1px solid var(--line); border-radius:12px; padding:10px 14px; box-shadow:0 10px 30px -10px rgba(0,0,0,.6); animation:bob 5s ease-in-out infinite; }
-  .chip.c1 { top:18px; right:18px; }
-  .chip.c2 { bottom:18px; left:18px; animation-delay:-2.5s; }
-  @keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-8px); } }
-  .chip .ic { width:32px; height:32px; border-radius:8px; display:grid; place-items:center; background:rgba(163,230,53,.12); }
-  .chip .ic svg { width:18px; height:18px; stroke:var(--lime); fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
-  .chip small { display:block; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; }
-  .chip b { font-size:14px; font-weight:700; }
-  .scan { position:absolute; left:0; right:0; height:80px; top:-80px; background:linear-gradient(180deg, transparent, rgba(163,230,53,.08), transparent); animation:scan 4.5s linear infinite; pointer-events:none; }
-  @keyframes scan { to { top:100%; } }
-
-  /* ticker */
-  .ticker { border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:rgba(255,255,255,.02); overflow:hidden; white-space:nowrap; }
-  .ticker .track { display:inline-flex; padding:16px 0; animation:marquee 32s linear infinite; }
-  .ticker span { font-family:"JetBrains Mono",monospace; font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); display:inline-flex; align-items:center; gap:40px; padding-right:40px; }
-  .ticker span::after { content:"◆"; color:var(--lime); font-size:9px; }
-  @keyframes marquee { to { transform:translateX(-50%); } }
+  .maplabel { position:absolute; left:10px; bottom:10px; background:rgba(255,255,255,.95); border-radius:12px; padding:6px 10px; font-size:11px; font-weight:700; display:flex; align-items:center; gap:6px; }
+  .maplabel i { width:8px; height:8px; border-radius:50%; background:var(--or); animation:blink 1.4s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+  .tasks { margin-top:10px; display:grid; gap:8px; }
+  .task { display:flex; align-items:center; gap:10px; background:#fff; border-radius:14px; padding:9px 10px; font-size:12.5px; font-weight:700; opacity:0; animation:pop .5s cubic-bezier(.2,.7,.2,1) forwards; }
+  .task:nth-child(1) { animation-delay:.5s; } .task:nth-child(2) { animation-delay:.8s; } .task:nth-child(3) { animation-delay:1.1s; }
+  @keyframes pop { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  .task .ti { width:30px; height:30px; border-radius:10px; display:grid; place-items:center; background:var(--g100); flex:none; }
+  .task .ti.o { background:var(--or-soft); }
+  .task .ti svg { width:16px; height:16px; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .task small { display:block; font-weight:600; color:var(--muted); font-size:10.5px; }
+  .task .ok { margin-left:auto; width:20px; height:20px; border-radius:50%; background:var(--g600); display:grid; place-items:center; }
+  .tabbar { position:absolute; left:10px; right:10px; bottom:10px; height:54px; border-radius:18px; background:var(--g900); display:flex; justify-content:space-around; align-items:center; }
+  .tabbar span { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; }
+  .tabbar span.on { background:rgba(255,255,255,.1); }
+  .tabbar svg { width:19px; height:19px; fill:none; stroke:rgba(255,255,255,.6); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .tabbar span.on svg { stroke:var(--or); }
+  .float { position:absolute; background:#fff; border-radius:18px; padding:12px 14px; box-shadow:var(--shadow); display:flex; align-items:center; gap:10px; font-weight:700; font-size:13.5px; animation:bob 5s ease-in-out infinite; }
+  .float small { display:block; color:var(--muted); font-size:11px; font-weight:600; }
+  .float .fi { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; }
+  .float .fi svg { width:19px; height:19px; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .float.f1 { left:0; top:18%; }
+  .float.f2 { right:0; bottom:16%; animation-delay:-2.5s; }
+  @keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-10px); } }
 
   /* sections */
-  section { padding:100px 0; }
-  .eyebrow { font-family:"JetBrains Mono",monospace; font-size:12px; font-weight:600; color:var(--lime); text-transform:uppercase; letter-spacing:.16em; }
-  .eyebrow::before { content:"// "; color:rgba(163,230,53,.5); }
-  h2 { font-family:"Space Grotesk",Inter,sans-serif; font-size:42px; line-height:1.1; letter-spacing:-.03em; margin:12px 0 44px; font-weight:700; }
-  .grid-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
-  .card { --mx:50%; --my:50%; position:relative; border-radius:16px; padding:28px; background:var(--panel); border:1px solid var(--line); overflow:hidden; transition:transform .3s, border-color .3s, opacity .8s cubic-bezier(.2,.7,.2,1); }
-  .card::before { content:""; position:absolute; inset:0; background:radial-gradient(360px circle at var(--mx) var(--my), rgba(163,230,53,.14), transparent 45%); opacity:0; transition:opacity .3s; }
-  .card:hover { transform:translateY(-4px); border-color:var(--line-2); }
-  .card:hover::before { opacity:1; }
-  .card > * { position:relative; }
-  .card .num { position:absolute; top:22px; right:24px; font-family:"JetBrains Mono",monospace; font-size:12px; color:rgba(255,255,255,.22); }
-  .icon { width:48px; height:48px; border-radius:12px; display:grid; place-items:center; margin-bottom:20px; background:linear-gradient(145deg, rgba(163,230,53,.18), rgba(45,212,191,.06)); border:1px solid rgba(163,230,53,.25); }
-  .icon svg { width:24px; height:24px; stroke:var(--lime); fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
-  .card h3 { font-family:"Space Grotesk",Inter,sans-serif; font-size:20px; margin:0 0 6px; letter-spacing:-.01em; }
-  .card p { margin:0; color:var(--muted); font-size:15px; }
+  section { padding:80px 0; }
+  .eyebrow { font-size:13px; font-weight:800; color:var(--or); text-transform:uppercase; letter-spacing:.12em; }
+  h2 { font-size:40px; line-height:1.1; letter-spacing:-.035em; margin:10px 0 36px; font-weight:800; }
+  .bento { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .tile { background:var(--card); border-radius:24px; padding:26px; box-shadow:var(--shadow); transition:transform .25s, box-shadow .25s; position:relative; overflow:hidden; }
+  .tile:hover { transform:translateY(-4px); box-shadow:0 1px 2px rgba(15,31,23,.04), 0 24px 44px -22px rgba(15,31,23,.4); }
+  .tile .ic { width:52px; height:52px; border-radius:16px; display:grid; place-items:center; background:var(--g100); margin-bottom:18px; transition:transform .25s; }
+  .tile:hover .ic { transform:rotate(-6deg) scale(1.06); }
+  .tile .ic svg { width:26px; height:26px; stroke:var(--g800); fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .tile h3 { font-size:19px; margin:0 0 6px; letter-spacing:-.015em; }
+  .tile p { margin:0; color:var(--muted); font-size:15px; }
+  .tile .n { position:absolute; top:22px; right:24px; font-size:13px; font-weight:800; color:#c9d5cc; }
+  .tile.dark { background:linear-gradient(155deg, var(--g600), var(--g800) 45%, var(--g900)); color:#fff; }
+  .tile.dark p { color:rgba(255,255,255,.75); }
+  .tile.dark .ic { background:rgba(255,255,255,.12); }
+  .tile.dark .ic svg { stroke:var(--or); }
+  .tile.dark .n { color:rgba(255,255,255,.35); }
+  .tile.dark::after { content:""; position:absolute; right:-40px; bottom:-40px; width:150px; height:150px; border-radius:50%; border:22px solid rgba(249,115,22,.2); }
+  .tile.orange .ic { background:var(--or-soft); }
+  .tile.orange .ic svg { stroke:var(--or); }
 
-  .partner { display:flex; gap:22px; align-items:center; margin-top:22px; border-radius:16px; padding:24px 28px; background:linear-gradient(90deg, rgba(163,230,53,.08), rgba(45,212,191,.04)); border:1px solid rgba(163,230,53,.2); }
-  .partner .badge { font-family:"JetBrains Mono",monospace; font-weight:600; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:#0a1405; background:var(--lime); border-radius:8px; padding:8px 12px; white-space:nowrap; }
-  .partner p { margin:0; color:#c6d3bf; }
+  .partner { display:flex; gap:20px; align-items:center; margin-top:16px; background:#fff; border-radius:24px; padding:22px 26px; box-shadow:var(--shadow); }
+  .partner .badge { flex:none; font-weight:800; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:#fff; background:var(--or); border-radius:12px; padding:9px 13px; }
+  .partner p { margin:0; color:var(--muted); }
 
-  /* careers */
-  @property --a { syntax:"<angle>"; initial-value:0deg; inherits:false; }
-  .careers .panel { position:relative; border-radius:24px; padding:1px; background:conic-gradient(from var(--a), rgba(163,230,53,.7), rgba(45,212,191,.25), rgba(255,255,255,.05), rgba(163,230,53,.7)); animation:rotate 8s linear infinite; }
-  @keyframes rotate { to { --a:360deg; } }
-  .careers .inner { border-radius:23px; background:radial-gradient(100% 120% at 0% 0%, #12280f, #070f08 60%); display:grid; grid-template-columns:1.15fr .85fr; gap:40px; align-items:center; padding:52px; }
-  .careers h2 { margin-bottom:12px; }
-  .careers p { color:var(--muted); font-size:18px; margin:0 0 26px; }
-  .perks { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
-  .perks li { background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:flex; gap:12px; align-items:center; font-weight:500; transition:border-color .25s, transform .25s; }
-  .perks li:hover { border-color:var(--line-2); transform:translateX(4px); }
-  .perks svg { flex:none; width:20px; height:20px; stroke:var(--lime); fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  .careers .box { position:relative; overflow:hidden; border-radius:32px; background:linear-gradient(150deg, #1f7a45 0%, var(--g800) 40%, var(--g900) 100%); color:#fff; display:grid; grid-template-columns:1.1fr .9fr; gap:36px; align-items:center; padding:54px; }
+  .careers .box::before { content:""; position:absolute; width:340px; height:340px; border-radius:50%; border:44px solid rgba(249,115,22,.16); right:-120px; top:-140px; animation:spin 30s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .careers .eyebrow { color:#fdba74; }
+  .careers h2 { color:#fff; margin-bottom:10px; }
+  .careers p { color:rgba(255,255,255,.78); font-size:18px; margin:0 0 26px; }
+  .perks { list-style:none; margin:0; padding:0; display:grid; gap:10px; position:relative; }
+  .perks li { background:rgba(255,255,255,.08); border-radius:16px; padding:14px 16px; display:flex; gap:12px; align-items:center; font-weight:600; transition:background .2s, transform .2s; }
+  .perks li:hover { background:rgba(255,255,255,.14); transform:translateX(4px); }
+  .perks b { flex:none; width:28px; height:28px; border-radius:9px; background:var(--or); display:grid; place-items:center; }
+  .perks b svg { width:15px; height:15px; stroke:#fff; fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
 
-  .assoc { padding:0 0 100px; }
-  .assoc .box { display:flex; justify-content:space-between; align-items:center; gap:24px; flex-wrap:wrap; border-radius:18px; padding:30px 34px; background:var(--panel); border:1px solid var(--line); }
-  .assoc h2 { font-size:28px; margin:0 0 4px; }
+  .assoc { padding-top:0; }
+  .assoc .box { display:flex; justify-content:space-between; align-items:center; gap:24px; flex-wrap:wrap; background:#fff; border-radius:28px; padding:28px 32px; box-shadow:var(--shadow); }
+  .assoc .who { display:flex; align-items:center; gap:18px; }
+  .assoc .who .ic { flex:none; width:56px; height:56px; border-radius:18px; background:var(--or-soft); display:grid; place-items:center; }
+  .assoc .who .ic svg { width:28px; height:28px; stroke:var(--or); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .assoc h2 { font-size:26px; margin:0 0 2px; }
   .assoc p { margin:0; color:var(--muted); }
 
-  footer { border-top:1px solid var(--line); color:var(--muted); font-size:14px; padding:28px 0 36px; }
-  footer .wrap { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  footer { color:var(--muted); font-size:14px; padding:10px 0 40px; }
+  footer .wrap { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; border-top:1px solid #dbe3dd; padding-top:26px; }
   footer nav { display:flex; gap:18px; flex-wrap:wrap; }
-  footer a { color:var(--muted); text-decoration:none; transition:color .2s; } footer a:hover { color:var(--lime); }
+  footer a { color:var(--muted); text-decoration:none; } footer a:hover { color:var(--g800); }
 
-  /* scroll reveal (only when JS is running) */
-  .js .reveal { opacity:0; translate:0 26px; transition:opacity .8s cubic-bezier(.2,.7,.2,1), translate .8s cubic-bezier(.2,.7,.2,1), transform .3s, border-color .3s; transition-delay:var(--d, 0s); }
+  /* scroll reveal (only with JS) */
+  .js .reveal { opacity:0; translate:0 24px; transition:opacity .7s cubic-bezier(.2,.7,.2,1), translate .7s cubic-bezier(.2,.7,.2,1), transform .25s, box-shadow .25s; transition-delay:var(--d,0s); }
   .js .reveal.in { opacity:1; translate:0 0; }
 
-  @media (max-width:960px) {
-    .hero .wrap, .careers .inner { grid-template-columns:1fr; }
-    .hero .wrap { padding-top:44px; padding-bottom:56px; gap:40px; }
-    .grid-cards { grid-template-columns:1fr 1fr; }
+  @media (max-width:980px) {
+    .hero .wrap, .careers .box { grid-template-columns:1fr; }
+    .hero .wrap { padding-top:24px; gap:24px; }
+    .bento { grid-template-columns:1fr 1fr; }
     h1 { font-size:46px; } h2 { font-size:34px; }
-    .careers .inner { padding:36px; }
+    .careers .box { padding:38px; }
   }
   @media (max-width:640px) {
-    .nav .hide-sm { display:none; }
-    .nav { gap:16px; font-size:14px; }
-    .brand { font-size:13px; letter-spacing:.05em; gap:8px; }
-    .mark { width:28px; height:28px; }
-    .nav .btn { padding:8px 12px; font-size:13px; }
-    .status { font-size:10.5px; letter-spacing:.1em; }
-    h1 { font-size:38px; } h2 { font-size:30px; margin-bottom:30px; }
-    .lead { font-size:17px; }
-    section { padding:70px 0; }
-    .grid-cards { grid-template-columns:1fr; }
-    .partner { flex-direction:column; align-items:flex-start; padding:22px; }
-    .careers .inner { padding:26px; }
-    .assoc { padding-bottom:70px; }
-    .assoc .box { padding:24px; }
-    .ctas .btn { flex:1 1 auto; justify-content:center; }
-    .chip { padding:8px 10px; gap:8px; } .chip .ic { width:26px; height:26px; } .chip b { font-size:12px; }
+    .wrap { padding:0 16px; }
+    .topbar .wrap { height:64px; }
+    .brand { font-size:13px; letter-spacing:.04em; gap:8px; } .mark { width:30px; height:30px; border-radius:10px; }
+    .nav { padding:4px; gap:2px; border-radius:14px; } .nav a { padding:8px 10px; font-size:13px; } .nav .hide-sm { display:none; }
+    h1 { font-size:38px; } h2 { font-size:29px; margin-bottom:24px; }
+    .lead { font-size:16.5px; }
+    .ctas .btn { flex:1 1 auto; }
+    section { padding:56px 0; }
+    .bento { grid-template-columns:1fr; gap:12px; }
+    .phone { width:268px; }
+    .float { padding:9px 11px; font-size:12px; } .float .fi { width:30px; height:30px; }
+    .float.f1 { left:0; } .float.f2 { right:0; }
+    .partner { flex-direction:column; align-items:flex-start; }
+    .careers .box { padding:28px 22px; border-radius:26px; }
+    .assoc .box { padding:22px; }
+    .assoc .btn { width:100%; }
   }
   @media (prefers-reduced-motion:reduce) {
     html { scroll-behavior:auto; }
     *, *::before, *::after { animation:none !important; transition:none !important; }
-    .js .reveal { opacity:1; translate:0 0; }
-    .trace { stroke-dashoffset:0; }
+    .js .reveal, .task { opacity:1; translate:0 0; }
+    h1 em::after { transform:none; }
   }
 </style>
 <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
-<div class="backdrop" aria-hidden="true"><div class="grid"></div><div class="orb a"></div><div class="orb b"></div></div>
 
 <header class="topbar">
   <div class="wrap">
     <a class="brand" href="./" aria-label="VOS Logistics home">
-      <span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0a1405" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+      <span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
       VOS Logistics
     </a>
     <nav class="nav" aria-label="Main">
       <a class="hide-sm" href="#services">What we do</a>
       <a href="careers/">Careers</a>
-      <a class="btn" href="portal/">Associate login</a>
+      <a class="cta" href="portal/">Associate login</a>
     </nav>
   </div>
 </header>
@@ -206,74 +215,57 @@
   <div class="hero">
     <div class="wrap">
       <div>
-        <div class="status reveal"><span class="live"></span>Lime's field operations partner · Austin, TX</div>
-        <h1 class="reveal" style="--d:.08s">Keeping Austin's scooters <span class="grad">charged, safe and ready to ride.</span></h1>
+        <div class="pill reveal"><i>Lime partner</i>Field operations · Austin, TX</div>
+        <h1 class="reveal" style="--d:.08s">Keeping Austin's scooters <em>charged</em>, safe and ready to ride.</h1>
         <p class="lead reveal" style="--d:.16s">VOS Logistics runs field operations for Lime's e-scooter fleet in Austin: battery swaps, rebalancing and fleet care, day and night.</p>
         <div class="ctas reveal" style="--d:.24s">
           <a class="btn" href="#services">See what we do <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          <a class="btn ghost" href="careers/">Join the team</a>
+          <a class="btn or" href="careers/">Join the team</a>
         </div>
       </div>
 
-      <div class="viz reveal" style="--d:.2s" aria-hidden="true">
-        <div class="viz-inner">
-          <svg viewBox="0 0 520 400" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <pattern id="g" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="rgba(163,230,53,.07)" stroke-width="1"/></pattern>
-              <radialGradient id="sw" cx="260" cy="200" r="260" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a3e635" stop-opacity=".3"/><stop offset="1" stop-color="#a3e635" stop-opacity="0"/></radialGradient>
-              <linearGradient id="rt" x1="0" x2="1"><stop offset="0" stop-color="#a3e635"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient>
-              <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-            </defs>
-            <rect width="520" height="400" fill="url(#g)"/>
-            <path d="M-10 312 C 90 282, 160 342, 260 312 S 430 262, 530 292" fill="none" stroke="rgba(45,212,191,.16)" stroke-width="20" stroke-linecap="round"/>
-            <g stroke="rgba(255,255,255,.07)" stroke-width="7" fill="none" stroke-linecap="round">
-              <path d="M60 0V400M180 0V400M330 0V400M450 0V400"/><path d="M0 80H520M0 170H520M0 240H520"/>
-            </g>
-            <g class="sweep" opacity=".55"><path d="M260 200 L260 -60 A260 260 0 0 1 444 16 Z" fill="url(#sw)"/></g>
-            <circle cx="260" cy="200" r="120" fill="none" stroke="rgba(163,230,53,.08)"/>
-            <circle cx="260" cy="200" r="200" fill="none" stroke="rgba(163,230,53,.05)"/>
-            <path id="routePath" d="M60 80 H180 V170 H330 V80 H450 V240 H330 V170 H180 V80 H60 Z" fill="none" stroke="rgba(163,230,53,.16)" stroke-width="10" stroke-linejoin="round"/>
-            <path class="trace" d="M60 80 H180 V170 H330 V80 H450 V240 H330 V170 H180 V80 H60 Z" fill="none" stroke="url(#rt)" stroke-width="2.5" stroke-linejoin="round" filter="url(#glow)"/>
-            <path class="route" d="M60 80 H180 V170 H330 V80 H450 V240 H330" fill="none" stroke="#a3e635" stroke-width="3" stroke-linecap="round" opacity=".9"/>
-            <g>
-              <circle class="node-ring" cx="60" cy="80" r="9" fill="none" stroke="#a3e635" stroke-width="2"/>
-              <circle class="node-ring" cx="330" cy="80" r="9" fill="none" stroke="#a3e635" stroke-width="2" style="animation-delay:-.8s"/>
-              <circle class="node-ring" cx="450" cy="240" r="9" fill="none" stroke="#2dd4bf" stroke-width="2" style="animation-delay:-1.6s"/>
-              <circle class="node-ring" cx="180" cy="170" r="9" fill="none" stroke="#2dd4bf" stroke-width="2" style="animation-delay:-1.2s"/>
-              <g fill="#0a1405" stroke-width="3">
-                <circle cx="60" cy="80" r="7" stroke="#a3e635"/><circle cx="180" cy="170" r="7" stroke="#2dd4bf"/><circle cx="330" cy="80" r="7" stroke="#a3e635"/><circle cx="450" cy="240" r="7" stroke="#2dd4bf"/><circle cx="330" cy="240" r="7" stroke="#a3e635"/>
-              </g>
-            </g>
-            <g filter="url(#glow)">
-              <circle r="16" fill="rgba(163,230,53,.22)">
-                <animateMotion dur="14s" repeatCount="indefinite"><mpath href="#routePath"/></animateMotion>
-                <animate attributeName="r" values="12;20;12" dur="1.6s" repeatCount="indefinite"/>
-              </circle>
-              <circle r="7" fill="#eaffc9">
-                <animateMotion dur="14s" repeatCount="indefinite"><mpath href="#routePath"/></animateMotion>
-              </circle>
-            </g>
-            <g fill="#a3e635">
-              <circle cx="120" cy="130" r="3"><animate attributeName="opacity" values="1;.2;1" dur="2.2s" repeatCount="indefinite"/></circle>
-              <circle cx="255" cy="110" r="3"><animate attributeName="opacity" values=".2;1;.2" dur="2.8s" repeatCount="indefinite"/></circle>
-              <circle cx="400" cy="200" r="3"><animate attributeName="opacity" values="1;.3;1" dur="1.9s" repeatCount="indefinite"/></circle>
-              <circle cx="380" cy="130" r="3" fill="#2dd4bf"><animate attributeName="opacity" values=".3;1;.3" dur="2.4s" repeatCount="indefinite"/></circle>
-              <circle cx="110" cy="210" r="3" fill="#2dd4bf"><animate attributeName="opacity" values="1;.2;1" dur="3.1s" repeatCount="indefinite"/></circle>
-              <circle cx="490" cy="120" r="3"><animate attributeName="opacity" values=".2;1;.2" dur="2s" repeatCount="indefinite"/></circle>
-            </g>
-          </svg>
-          <div class="scan"></div>
-          <div class="chip c1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></span><span><small>Rebalancing</small><b>Where riders are</b></span></div>
-          <div class="chip c2"><span class="ic"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><span><small>Battery swaps</small><b>Day &amp; night</b></span></div>
+      <div class="stage reveal" style="--d:.15s" aria-hidden="true">
+        <div class="blob"></div>
+        <div class="phone">
+          <div class="screen">
+            <div class="notch"></div>
+            <div class="scr-head">
+              <div><small>Tonight's route</small><b>Downtown zone</b></div>
+              <span class="avatar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+            </div>
+            <div class="mapcard">
+              <svg viewBox="0 0 260 190" xmlns="http://www.w3.org/2000/svg">
+                <defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(255,255,255,.05)"/></pattern></defs>
+                <rect width="260" height="190" fill="url(#g)"/>
+                <path d="M-10 150 C 50 130, 90 170, 150 150 S 230 120, 270 136" fill="none" stroke="rgba(120,200,160,.18)" stroke-width="12" stroke-linecap="round"/>
+                <g stroke="rgba(255,255,255,.08)" stroke-width="6" fill="none" stroke-linecap="round"><path d="M40 0V190M110 0V190M180 0V190M230 0V190M0 40H260M0 95H260M0 125H260"/></g>
+                <path id="rp" d="M40 40 H110 V95 H180 V40 H230 V125 H180 V95 H110 V40 H40 Z" fill="none" stroke="rgba(249,115,22,.18)" stroke-width="8" stroke-linejoin="round"/>
+                <path class="route" d="M40 40 H110 V95 H180 V40 H230 V125 H180" fill="none" stroke="#f97316" stroke-width="2.6" stroke-linecap="round"/>
+                <circle class="ring" cx="110" cy="95" r="7" fill="none" stroke="#fdba74" stroke-width="2"/>
+                <circle class="ring" cx="230" cy="125" r="7" fill="none" stroke="#86efac" stroke-width="2" style="animation-delay:-1.2s"/>
+                <g fill="#0b3320" stroke-width="2.5"><circle cx="40" cy="40" r="5.5" stroke="#86efac"/><circle cx="110" cy="95" r="5.5" stroke="#fdba74"/><circle cx="180" cy="40" r="5.5" stroke="#86efac"/><circle cx="230" cy="125" r="5.5" stroke="#86efac"/><circle cx="180" cy="125" r="5.5" stroke="#fdba74"/></g>
+                <circle r="12" fill="rgba(249,115,22,.25)"><animateMotion dur="12s" repeatCount="indefinite"><mpath href="#rp"/></animateMotion><animate attributeName="r" values="9;14;9" dur="1.5s" repeatCount="indefinite"/></circle>
+                <circle r="5.5" fill="#fff"><animateMotion dur="12s" repeatCount="indefinite"><mpath href="#rp"/></animateMotion></circle>
+                <g fill="#86efac"><circle cx="70" cy="70" r="2.5"><animate attributeName="opacity" values="1;.2;1" dur="2.2s" repeatCount="indefinite"/></circle><circle cx="150" cy="60" r="2.5"><animate attributeName="opacity" values=".2;1;.2" dur="2.6s" repeatCount="indefinite"/></circle><circle cx="205" cy="105" r="2.5"><animate attributeName="opacity" values="1;.3;1" dur="1.9s" repeatCount="indefinite"/></circle></g>
+              </svg>
+              <div class="maplabel"><i></i>On route</div>
+            </div>
+            <div class="tasks">
+              <div class="task"><span class="ti"><svg viewBox="0 0 24 24" stroke="#14532d"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M11 9l-2 3h3l-2 3"/></svg></span><span>Battery swap<small>Congress Ave</small></span><span class="ok"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span></div>
+              <div class="task"><span class="ti o"><svg viewBox="0 0 24 24" stroke="#f97316"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></span><span>Rebalance<small>To 6th Street</small></span><span class="ok"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span></div>
+              <div class="task"><span class="ti"><svg viewBox="0 0 24 24" stroke="#14532d"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span>Drop-off<small>Lady Bird Lake</small></span></div>
+            </div>
+            <div class="tabbar">
+              <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+              <span class="on"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+              <span><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+              <span><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>
+            </div>
+          </div>
         </div>
+        <div class="float f1"><span class="fi" style="background:#fff1e6"><svg viewBox="0 0 24 24" stroke="#f97316"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><span><small>Battery swaps</small>Day &amp; night</span></div>
+        <div class="float f2"><span class="fi" style="background:#e5f1e8"><svg viewBox="0 0 24 24" stroke="#14532d"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></span><span><small>Rebalancing</small>Where riders are</span></div>
       </div>
-    </div>
-  </div>
-
-  <div class="ticker" aria-hidden="true">
-    <div class="track">
-      <span>Battery swaps</span><span>Rebalancing</span><span>Deployment</span><span>Retrievals</span><span>Fleet care</span><span>Austin, TX</span><span>Day &amp; night</span>
-      <span>Battery swaps</span><span>Rebalancing</span><span>Deployment</span><span>Retrievals</span><span>Fleet care</span><span>Austin, TX</span><span>Day &amp; night</span>
     </div>
   </div>
 
@@ -281,33 +273,32 @@
     <div class="wrap">
       <div class="eyebrow reveal">What we do</div>
       <h2 class="reveal" style="--d:.06s">Our services</h2>
-      <div class="grid-cards">
-        <div class="card reveal" style="--d:0s"><span class="num">01</span>
-          <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M11 9l-2 3h3l-2 3"/></svg></div>
+      <div class="bento">
+        <div class="tile dark reveal"><span class="n">01</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M11 9l-2 3h3l-2 3"/></svg></div>
           <h3>Battery swaps</h3><p>Low batteries swapped for charged ones on the street.</p>
         </div>
-        <div class="card reveal" style="--d:.08s"><span class="num">02</span>
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></div>
+        <div class="tile orange reveal" style="--d:.08s"><span class="n">02</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></div>
           <h3>Rebalancing</h3><p>Scooters moved to high-demand areas based on rider activity.</p>
         </div>
-        <div class="card reveal" style="--d:.16s"><span class="num">03</span>
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+        <div class="tile reveal" style="--d:.16s"><span class="n">03</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
           <h3>Deployment &amp; drop-offs</h3><p>Scooters placed in approved spots, following city and Lime rules.</p>
         </div>
-        <div class="card reveal" style="--d:0s"><span class="num">04</span>
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div>
+        <div class="tile reveal"><span class="n">04</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div>
           <h3>Retrievals</h3><p>Damaged, badly parked or out-of-area scooters picked up.</p>
         </div>
-        <div class="card reveal" style="--d:.08s"><span class="num">05</span>
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div>
+        <div class="tile orange reveal" style="--d:.08s"><span class="n">05</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div>
           <h3>Fleet care</h3><p>Quick service tasks, tidy parking and safety checks.</p>
         </div>
-        <div class="card reveal" style="--d:.16s"><span class="num">06</span>
-          <div class="icon"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4M9 7h6M9 11h4"/></svg></div>
+        <div class="tile dark reveal" style="--d:.16s"><span class="n">06</span>
+          <div class="ic"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4M9 7h6M9 11h4"/></svg></div>
           <h3>Tracked &amp; reported</h3><p>Every task logged in the Lime ops app; issues reported on the spot.</p>
         </div>
       </div>
-
       <div class="partner reveal">
         <span class="badge">Lime partner</span>
         <p>VOS Logistics is Lime's operations partner in Austin. Lime is the world's largest shared e-scooter and e-bike company, with over a billion rides in about 230 cities.</p>
@@ -317,24 +308,22 @@
 
   <section class="careers" id="careers" style="padding-top:0">
     <div class="wrap">
-      <div class="panel reveal">
-        <div class="inner">
-          <div>
-            <div class="eyebrow">Careers · Now hiring</div>
-            <h2>Become a Field Operations Associate</h2>
-            <p>Have a truck, van or SUV? Flexible shifts, paid weekly.</p>
-            <div class="ctas">
-              <a class="btn" href="careers/">See the job &amp; apply <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-              <a class="btn ghost" href="careers/#apply">Apply now</a>
-            </div>
+      <div class="box reveal">
+        <div style="position:relative">
+          <div class="eyebrow">Careers · Now hiring</div>
+          <h2>Become a Field Operations Associate</h2>
+          <p>Have a truck, van or SUV? Flexible shifts, paid weekly.</p>
+          <div class="ctas">
+            <a class="btn or" href="careers/">See the job &amp; apply <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            <a class="btn white" href="careers/#apply">Apply now</a>
           </div>
-          <ul class="perks">
-            <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>$400–$1,000+/week, paid weekly</li>
-            <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Set your own weekly shifts (20-hour minimum)</li>
-            <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Room to grow into lead roles</li>
-            <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Independent contractor (1099) in Austin, TX</li>
-          </ul>
         </div>
+        <ul class="perks">
+          <li><b><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></b>$400–$1,000+/week, paid weekly</li>
+          <li><b><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></b>Set your own weekly shifts (20-hour minimum)</li>
+          <li><b><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></b>Room to grow into lead roles</li>
+          <li><b><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></b>Independent contractor (1099) in Austin, TX</li>
+        </ul>
       </div>
     </div>
   </section>
@@ -342,9 +331,9 @@
   <section class="assoc" id="login">
     <div class="wrap">
       <div class="box reveal">
-        <div>
-          <h2>Already on the team?</h2>
-          <p>Pick up shifts, see earnings and manage documents.</p>
+        <div class="who">
+          <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>
+          <div><h2>Already on the team?</h2><p>Pick up shifts, see earnings and manage documents.</p></div>
         </div>
         <a class="btn" href="portal/">Associate login <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       </div>
@@ -366,7 +355,6 @@
 
 <script>
 (function () {
-  // Fade things in as they scroll into view
   var els = document.querySelectorAll(".reveal");
   function showAll() { els.forEach(function (el) { el.classList.add("in"); }); }
   if ("IntersectionObserver" in window) {
@@ -374,16 +362,8 @@
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
     }, { threshold: 0.1, rootMargin: "0px 0px -30px 0px" });
     els.forEach(function (el) { io.observe(el); });
-    setTimeout(showAll, 4000); // safety net: never leave anything hidden
+    setTimeout(showAll, 5000);
   } else showAll();
-  // Glow that follows the cursor on the service cards
-  document.querySelectorAll(".card").forEach(function (c) {
-    c.addEventListener("pointermove", function (e) {
-      var r = c.getBoundingClientRect();
-      c.style.setProperty("--mx", (e.clientX - r.left) + "px");
-      c.style.setProperty("--my", (e.clientY - r.top) + "px");
-    });
-  });
 })();
 </script>
 </body>
