@@ -747,18 +747,18 @@
     var seq = ++ovSeq;
     if (!weeks.length) { box.innerHTML = '<h2>Overview</h2><p class="muted small">This fills in as you upload each week\'s Lime report.</p>'; return; }
     var shown = weeks.slice(0, 12).reverse();
-    var e = await sb.from("payroll_entries").select("week_start,tasks,gross,rent_total,bonus,adjustment,actual_pay").gte("week_start", shown[0].week_start);
+    var e = await sb.from("payroll_entries").select("week_start,tasks,gross,rent_total,bonus,adjustment,actual_pay,lime_bonus,marketing_fee").gte("week_start", shown[0].week_start);
     if (seq !== ovSeq || !$("overview")) return;
     var by = {}, r2 = function (n) { return Math.round(n * 100) / 100; };
     (e.data || []).forEach(function (x) {
-      var b = by[x.week_start] = by[x.week_start] || { gross: 0, bonus: 0, pay: 0, people: 0 };
-      b.gross += +x.gross; b.bonus += +x.bonus; b.pay += +x.actual_pay; if (x.tasks > 0) b.people++;
+      var b = by[x.week_start] = by[x.week_start] || { gross: 0, bonus: 0, pay: 0, people: 0, lime: 0, mkt: 0 };
+      b.gross += +x.gross; b.bonus += +x.bonus; b.pay += +x.actual_pay; b.lime += +(x.lime_bonus || 0); b.mkt += +(x.marketing_fee || 0); if (x.tasks > 0) b.people++;
     });
     ovPts = shown.map(function (w) {
-      var b = by[w.week_start] || { gross: 0, bonus: 0, pay: 0, people: 0 };
+      var b = by[w.week_start] || { gross: 0, bonus: 0, pay: 0, people: 0, lime: 0, mkt: 0 };
       var cut = r2(b.gross - (b.pay - b.bonus));
       return { ws: w.week_start, range: weekLabel(w.week_start, w.week_end), label: fmtShort(w.week_start), tasks: w.lime_tasks || 0, people: b.people,
-        gross: r2(b.gross), cut: cut, bonus: r2(b.bonus), paid: r2(b.pay), pct: b.gross ? Math.round(cut / b.gross * 1000) / 10 : 0 };
+        gross: r2(b.gross), cut: cut, bonus: r2(b.bonus), lime: r2(b.lime), mkt: r2(b.mkt), paid: r2(b.pay), pct: b.gross ? Math.round(cut / b.gross * 1000) / 10 : 0 };
     });
     var L = ovPts[ovPts.length - 1], P = ovPts.length > 1 ? ovPts[ovPts.length - 2] : null;
     var nf = function (n) { return Number(n).toLocaleString("en-US"); };
@@ -773,13 +773,13 @@
       '<div class="ov-stats">' +
         '<div><span>VOS cut</span><b>' + money(L.cut) + "</b>" + delta(L.cut, P && P.cut, true) + "</div>" +
         '<div><span>Team tasks</span><b>' + nf(L.tasks) + "</b>" + delta(L.tasks, P && P.tasks) + "</div>" +
-        '<div><span>Lime paid</span><b>' + money(L.gross) + "</b><em>" + L.pct + "% kept by VOS · " + L.people + " people</em></div>" +
-        '<div><span>Bonuses paid</span><b>' + (L.bonus < 0 ? "−" : "") + money(Math.abs(L.bonus)) + "</b><em>Not included in VOS cut</em></div>" +
+        '<div><span>Lime paid for work</span><b>' + money(L.gross) + "</b><em>" + L.pct + "% kept by VOS · " + L.people + " people</em></div>" +
+        '<div><span>Lime bonus to VOS</span><b>' + money(L.lime) + "</b><em>Bonuses to associates: " + (L.bonus < 0 ? "−" : "") + money(Math.abs(L.bonus)) + "</em></div>" +
       "</div>" +
       '<div class="tt-chart" id="ovChart" role="img"></div>' +
-      '<p class="tiny ov-foot">Last ' + ovPts.length + " weeks: <b>" + money(sum("cut")) + "</b> VOS cut · <b>" + nf(sum("tasks")) + "</b> tasks · <b>" + money(sum("bonus")) + "</b> in bonuses (separate). Click a bar to open that week.</p>" +
-      '<details class="tt-table"><summary class="small">Show as table</summary><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th><th class="num">Lime paid</th><th class="num">VOS cut</th><th class="num">% kept</th><th class="num">Bonuses</th><th class="num">Paid out</th></tr></thead><tbody>' +
-        ovPts.slice().reverse().map(function (p) { return "<tr><td>" + esc(p.range) + '</td><td class="num">' + nf(p.tasks) + '</td><td class="num">' + money(p.gross) + '</td><td class="num"><b>' + money(p.cut) + '</b></td><td class="num">' + p.pct + '%</td><td class="num">' + money(p.bonus) + '</td><td class="num">' + money(p.paid) + "</td></tr>"; }).join("") +
+      '<p class="tiny ov-foot">Last ' + ovPts.length + " weeks: <b>" + money(sum("cut")) + "</b> VOS cut · <b>" + nf(sum("tasks")) + "</b> tasks · <b>" + money(sum("lime")) + "</b> Lime bonus to VOS · <b>" + money(sum("bonus")) + "</b> bonuses to associates (both separate). Click a bar to open that week.</p>" +
+      '<details class="tt-table"><summary class="small">Show as table</summary><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th><th class="num">Lime paid</th><th class="num">VOS cut</th><th class="num">% kept</th><th class="num">Lime bonus (VOS)</th><th class="num">Bonuses to associates</th><th class="num">Marketing fees</th><th class="num">Paid out</th></tr></thead><tbody>' +
+        ovPts.slice().reverse().map(function (p) { return "<tr><td>" + esc(p.range) + '</td><td class="num">' + nf(p.tasks) + '</td><td class="num">' + money(p.gross) + '</td><td class="num"><b>' + money(p.cut) + '</b></td><td class="num">' + p.pct + '%</td><td class="num">' + money(p.lime) + '</td><td class="num">' + money(p.bonus) + '</td><td class="num">' + money(p.mkt) + '</td><td class="num">' + money(p.paid) + "</td></tr>"; }).join("") +
       "</tbody></table></div></details>";
     box.querySelectorAll(".ovseg button").forEach(function (b) { b.onclick = function () { ovMode = b.dataset.m; try { localStorage.setItem("vosOvMode", ovMode); } catch (e) {} renderOvChart(); }; });
     renderOvChart();
@@ -793,7 +793,8 @@
     barChart("ovChart", ovPts, cut ? function (v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); } : function (v) { return Number(v).toLocaleString("en-US"); },
       cut ? "#2f5d8a" : "#3f7d1c", function (p) {
         return "<b>" + esc(p.range) + "</b><br>" + (cut ? "VOS cut " + money(p.cut) + " (" + p.pct + "%)" : Number(p.tasks).toLocaleString("en-US") + " tasks · " + p.people + " people") +
-          (p.bonus ? '<br><span class="muted">Bonuses ' + money(p.bonus) + " (separate)</span>" : "");
+          (p.lime ? '<br><span class="muted">Lime bonus to VOS ' + money(p.lime) + "</span>" : "") +
+          (p.bonus ? '<br><span class="muted">Bonuses to associates ' + money(p.bonus) + "</span>" : "");
       });
   }
   function fmtShort(d) { var p = d.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
@@ -920,8 +921,17 @@
           '<td class="num"><b>' + money(e.actual_pay) + "</b></td></tr>";
       }).join("") +
       '</tbody><tfoot><tr><th>Total (' + rows.length + ' people)</th><th></th><th class="num">' + T.tasks + '</th><th class="num">' + money(T.gross) + '</th><th></th><th class="num">' + money(T.rent) + '</th><th class="num">' + money(T.bonus) + '</th><th class="num">' + money(T.adj) + '</th><th class="num">' + money(T.pay) + "</th></tr></tfoot></table></div>" +
+      (function () {
+        var lb = rows.filter(function (e) { return +e.lime_bonus; }), mf = rows.filter(function (e) { return +e.marketing_fee; });
+        if (!lb.length && !mf.length) return "";
+        return '<h3 class="sep-h">Kept separate <span class="tiny">(not part of anyone\'s pay or the VOS cut)</span></h3><div class="tablewrap"><table class="sep"><tbody>' +
+          lb.map(function (e) { return '<tr><td><b>Lime bonus</b> <span class="badge">Paid to VOS</span></td><td>' + esc(personName(e.email)) + "\'s account</td>" +
+            '<td class="num"><b>' + money(e.lime_bonus) + '</b></td><td class="num">' + (+e.bonus ? '<span class="tiny">' + money(e.bonus) + " given as bonus</span>" : '<button class="linkbtn" data-alloc="' + esc(e.lime_name) + '" data-amt="' + e.lime_bonus + '">Give to ' + esc(personName(e.email).split(" ")[0]) + "</button>") + "</td></tr>"; }).join("") +
+          mf.map(function (e) { return '<tr><td><b>Marketing fee</b></td><td>' + esc(personName(e.email)) + '</td><td class="num"><b>' + money(e.marketing_fee) + '</b></td><td></td></tr>'; }).join("") +
+          "</tbody></table></div>";
+      })() +
       '<p class="small" style="margin-top:12px"><b>VOS cut: ' + money(T.gross - (T.pay - T.bonus)) + "</b> (fees kept" + (T.adj ? ", after adjustments" : "") + ")" + (T.bonus ? " · Bonuses paid: " + money(T.bonus) + " (separate)" : "") + (w.lime_fee != null ? ' · Lime report total: ' + (w.lime_tasks || 0) + " tasks, " + money(w.lime_fee) : "") + "</p>" +
-      '<div class="toolbar" style="margin:12px 0 0"><button class="btn ghost sm" id="recalc">Recalculate rent</button><button class="btn ghost sm" id="csv">Download for Excel (CSV)</button><button class="btn danger sm" id="delWeek">Delete this week</button></div>';
+      '<div class="toolbar" style="margin:12px 0 0"><button class="btn ghost sm" id="recalc">Recalculate rent</button>' + (w.pdf_path ? '<button class="btn ghost sm" id="limeDl">Lime report (PDF)</button>' : "") + '<button class="btn ghost sm" id="csv">Download for Excel (CSV)</button><button class="btn danger sm" id="delWeek">Delete this week</button></div>';
     $("payBox").innerHTML = h;
     async function save(lime, upd) {
       upd.updated_at = new Date().toISOString();
@@ -931,6 +941,11 @@
     }
     $("payBox").querySelectorAll("[data-fee]").forEach(function (i) { i.onchange = function () { save(i.dataset.fee, { fee_per_task: Math.max(0, +i.value || 0), fee_override: true }); }; });
     $("payBox").querySelectorAll("[data-bonus]").forEach(function (i) { i.onchange = function () { save(i.dataset.bonus, { bonus: +i.value || 0 }).then(function () { drawBonuses(); }); }; });
+    $("payBox").querySelectorAll("[data-alloc]").forEach(function (b) { b.onclick = function () {
+      if (!$("bnWho")) return;
+      $("bnWho").value = b.dataset.alloc; $("bnWeek").value = w.week_start; $("bnAmt").value = (+b.dataset.amt).toFixed(2); $("bnNote").value = "Lime bonus";
+      $("bonusCard").scrollIntoView({ behavior: "smooth", block: "center" }); $("bnAmt").focus();
+    }; });
     $("payBox").querySelectorAll("[data-adj]").forEach(function (i) { i.onchange = function () { save(i.dataset.adj, { adjustment: +i.value || 0 }); }; });
     $("payBox").querySelectorAll("[data-auto]").forEach(function (b) { b.onclick = async function () {
       await sb.from("payroll_entries").update({ fee_override: false }).eq("week_start", w.week_start).eq("lime_name", b.dataset.auto);
@@ -944,10 +959,15 @@
       await sb.rpc("referrals_refresh");
       payWeek = null; loadWeeks();
     };
+    if ($("limeDl")) $("limeDl").onclick = async function () {
+      var x = await sb.storage.from("lime-reports").createSignedUrl(w.pdf_path, 120, { download: w.source_file || "lime_report.pdf" });
+      if (x.error) { alert("Could not get the PDF."); return; }
+      location.href = x.data.signedUrl;
+    };
     $("csv").onclick = function () {
       var q = function (s) { s = String(s == null ? "" : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-      var lines = [["Name", "Lime name", "Tasks", "Gross Pay", "Rent", "Rent Total", "Bonus", "Adjustment", "Actual Pay"]].concat(rows.map(function (e) {
-        return [personName(e.email), e.lime_name, e.tasks, Number(e.gross).toFixed(2), Number(e.fee_per_task).toFixed(2), Number(e.rent_total).toFixed(2), Number(e.bonus).toFixed(2), Number(e.adjustment || 0).toFixed(2), Number(e.actual_pay).toFixed(2)];
+      var lines = [["Name", "Lime name", "Tasks", "Gross Pay", "Rent", "Rent Total", "Bonus", "Adjustment", "Actual Pay", "Lime bonus (to VOS)", "Marketing fee"]].concat(rows.map(function (e) {
+        return [personName(e.email), e.lime_name, e.tasks, Number(e.gross).toFixed(2), Number(e.fee_per_task).toFixed(2), Number(e.rent_total).toFixed(2), Number(e.bonus).toFixed(2), Number(e.adjustment || 0).toFixed(2), Number(e.actual_pay).toFixed(2), Number(e.lime_bonus || 0).toFixed(2), Number(e.marketing_fee || 0).toFixed(2)];
       })).concat([["Total", "", T.tasks, T.gross.toFixed(2), "", T.rent.toFixed(2), T.bonus.toFixed(2), T.adj.toFixed(2), T.pay.toFixed(2)]]);
       var blob = new Blob([lines.map(function (l) { return l.map(q).join(","); }).join("\n")], { type: "text/csv" });
       var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "VOS_payroll_" + w.week_start + "_to_" + w.week_end + ".csv"; a.click();
@@ -958,14 +978,15 @@
     var rep;
     try { rep = await window.parseLimeReport(new Uint8Array(await file.arrayBuffer())); }
     catch (e) { console.error(e); msg.textContent = ""; err.textContent = "Couldn't read that PDF: " + (e.message || e); return; }
-    var sumT = rep.rows.reduce(function (a, x) { return a + x.tasks; }, 0), sumG = Math.round(rep.rows.reduce(function (a, x) { return a + x.gross; }, 0) * 100) / 100;
+    var sumT = rep.rows.reduce(function (a, x) { return a + x.tasks + (x.bonusTasks || 0); }, 0), sumG = Math.round(rep.rows.reduce(function (a, x) { return a + x.gross + (x.limeBonus || 0); }, 0) * 100) / 100;
+    var sumB = Math.round(rep.rows.reduce(function (a, x) { return a + (x.limeBonus || 0); }, 0) * 100) / 100;
     var check = rep.totalTasks == null || (sumT === rep.totalTasks && Math.abs(sumG - rep.totalFee) < 0.01);
-    msg.textContent = "Week " + weekLabel(rep.weekStart, rep.weekEnd) + ": " + rep.rows.length + " people, " + sumT + " tasks, " + money(sumG) + (check ? " ✓ matches the report total" : "");
+    msg.textContent = "Week " + weekLabel(rep.weekStart, rep.weekEnd) + ": " + rep.rows.length + " people, " + sumT + " tasks, " + money(sumG) + (check ? " ✓ matches the report total" : "") + (sumB ? " · includes a " + money(sumB) + " Lime bonus paid to VOS (not added to anyone's pay)" : "");
     if (!check) { err.textContent = "The rows don't add up to the report total (" + rep.totalTasks + " tasks, " + money(rep.totalFee) + "). Please check the PDF or send it to your developer."; return; }
     var known = await sb.from("lime_names").select("*");
     var map = {}; (known.data || []).forEach(function (k) { map[k.lime_name] = k.email; });
     var unknown = rep.rows.filter(function (x) { return !map[x.limeName]; });
-    if (!unknown.length) return doImport(rep, file.name);
+    if (!unknown.length) return doImport(rep, file.name, file);
     function guess(n) {
       var first = n.toLowerCase().split(" ")[0];
       var m = (data.people || []).filter(function (p) { var f = p.full_name.toLowerCase().split(" ")[0]; return f === first || (first.length >= 3 && (f.indexOf(first) === 0 || first.indexOf(f) === 0)); });
@@ -1008,15 +1029,22 @@
       if (x.error) { err.textContent = "Could not save: " + x.error.message; return; }
       if ($("mapBox")) $("mapBox").innerHTML = "";
       if (adds.length) { await loadAll(); await loadPeople(); }
-      doImport(rep, file.name);
+      doImport(rep, file.name, file);
     };
   }
-  async function doImport(rep, fileName) {
+  async function doImport(rep, fileName, file) {
     var err = $("upErr");
     var r = await sb.rpc("payroll_import", { p_start: rep.weekStart, p_end: rep.weekEnd, p_rows: rep.rows, p_file: fileName, p_lime_tasks: rep.totalTasks, p_lime_fee: rep.totalFee });
     if (r.error) { if ($("upErr")) $("upErr").textContent = "Could not add the week: " + r.error.message; else alert("Could not add the week: " + r.error.message); return; }
+    // Keep a copy of the Lime report PDF with the week (admins only).
+    var stored = false;
+    if (file) {
+      var path = rep.weekStart + "/" + fileName.replace(/[^\w.\-]+/g, "_");
+      var up = await sb.storage.from("lime-reports").upload(path, file, { upsert: true, contentType: "application/pdf" });
+      if (!up.error) { var pw = await sb.from("payroll_weeks").update({ pdf_path: path }).eq("week_start", rep.weekStart); stored = !pw.error; }
+    }
     if (!$("upMsg")) return; // you switched tabs while it was saving; the week is saved
-    $("upMsg").textContent = "Added: week " + weekLabel(rep.weekStart, rep.weekEnd) + " for " + r.data.length + " people. Their Earnings tabs are updated.";
+    $("upMsg").textContent = "Added: week " + weekLabel(rep.weekStart, rep.weekEnd) + " for " + r.data.length + " people. Their Earnings tabs are updated." + (stored ? " The PDF is saved with this week." : " (The PDF copy couldn't be saved. Try uploading it again.)");
     $("limePdf").value = ""; payWeek = rep.weekStart; loadWeeks();
   }
 

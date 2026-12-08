@@ -45,7 +45,7 @@
     var taskX = header.items.filter(function (i) { return /^Task/.test(i.s); })[0];
     var nameMaxX = taskX ? taskX.x - 5 : 120;
 
-    var rows = [], name = null, inTable = false, totalTasks = null, totalFee = null;
+    var rows = [], name = null, inTable = false, totalTasks = null, totalFee = null, bn = 0, bAmt = 0;
     lines.forEach(function (l) {
       if (l === header) { inTable = true; return; }
       if (!inTable) return;
@@ -55,11 +55,15 @@
         if (/^Sub-Account/.test(first.s)) return;
         name = /^\d+ Accounts?$/.test(first.s) ? "__TOTAL__" : first.s;
       }
+      // Lime "Bonus" lines are paid to VOS: keep them out of the person's tasks and gross.
+      var bm = l.text.match(/(\d+)\s*Bonus\s+\$?([\d,]+\.\d{2})/);
+      if (bm && name && name !== "__TOTAL__") { bn += +bm[1]; bAmt += money(bm[2]); }
       var m = l.text.match(/(\d+)\s*Total\s+\$?([\d,]+\.\d{2})/);
       if (m && name) {
         if (name === "__TOTAL__") { totalTasks = +m[1]; totalFee = money(m[2]); }
-        else rows.push({ limeName: name, tasks: +m[1], gross: money(m[2]) });
+        else rows.push({ limeName: name, tasks: +m[1] - bn, gross: Math.round((money(m[2]) - bAmt) * 100) / 100, limeBonus: Math.round(bAmt * 100) / 100, bonusTasks: bn });
         name = name === "__TOTAL__" ? name : null;
+        bn = 0; bAmt = 0;
       }
     });
     if (!rows.length) throw new Error("No sub-accounts found in this report.");

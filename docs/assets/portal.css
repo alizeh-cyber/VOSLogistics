@@ -485,3 +485,7 @@ input.paycell { border-color:transparent; background:transparent; transition:bor
 input.paycell:hover { border-color:var(--line); background:#fff; }
 input.paycell:focus { border-color:var(--accent); background:#fff; }
 #upMsg:empty, #upErr:empty, #bnErr:empty { display:none; }
+
+.sep-h { font-size:14px; margin:18px 0 6px; }
+table.sep td { padding:8px 10px; border-top:1px solid var(--line); }
+table.sep tr:first-child td { border-top:0; }
