@@ -1057,84 +1057,70 @@
     return l;
   }
   function shortName(n) { var p = String(n || "").trim().split(/\s+/); return p.length > 1 ? p[0] + " " + p[p.length - 1][0] + "." : p[0]; }
-  var schedLayout = null, schedResizeT = null;
-  window.addEventListener("resize", function () {
-    clearTimeout(schedResizeT);
-    schedResizeT = setTimeout(function () {
-      var want = window.innerWidth < 760;
-      if (tab === "schedule" && schedLayout !== null && want !== schedLayout) drawSchedule();
-    }, 300);
-  });
+  // Same layout as the associates' Battery Schedule (week tabs, day tabs, shift cards), plus admin tools.
+  var schedDay = null;
   async function drawSchedule() {
     var v = $("view");
     var startMon = mondayOf(parseDate(data.settings.schedule_start)), thisMon = mondayOf(new Date());
     var homeMon = thisMon > startMon ? thisMon : startMon;
-    var mon = new Date(homeMon); mon.setDate(mon.getDate() + schedWeek * 7);
-    var sun = new Date(mon); sun.setDate(sun.getDate() + 6);
+    var weekMon = function (w) { var d = new Date(homeMon); d.setDate(d.getDate() + w * 7); return d; };
+    var mon = weekMon(schedWeek), sun = new Date(mon); sun.setDate(sun.getDate() + 6);
     var todayIso = iso(new Date());
+    var days = []; for (var i = 0; i < 7; i++) { var d0 = new Date(mon); d0.setDate(d0.getDate() + i); days.push(d0); }
+    if (schedDay === null) { schedDay = 0; days.forEach(function (d, i) { if (iso(d) === todayIso) schedDay = i; }); }
+    var wlabel = function (w) {
+      var a = weekMon(w), z = new Date(a); z.setDate(z.getDate() + 6);
+      var rel = a.getTime() === thisMon.getTime() ? "This week" : a.getTime() - thisMon.getTime() === 7 * 864e5 ? "Next week" : a.getTime() - thisMon.getTime() === -7 * 864e5 ? "Last week" : "Week of " + MON[a.getMonth()] + " " + a.getDate();
+      return rel + " (" + MON[a.getMonth()] + " " + a.getDate() + "–" + (z.getMonth() !== a.getMonth() ? MON[z.getMonth()] + " " : "") + z.getDate() + ")";
+    };
+    var first = Math.min(schedWeek, Math.max(schedWeek - 1, 0)), wks = [first, first + 1, first + 2];
+    if (wks.indexOf(schedWeek) < 0) wks = [schedWeek - 1, schedWeek, schedWeek + 1];
     v.innerHTML =
-      '<div class="card schedcard"><div class="schedhead">' +
-        '<div class="toolbar" style="margin:0"><button class="btn ghost sm" id="pw" aria-label="Previous week">‹</button>' +
-        '<h2 id="wl" style="margin:0;min-width:200px;text-align:center"></h2>' +
-        '<button class="btn ghost sm" id="nw" aria-label="Next week">›</button>' +
-        (schedWeek !== 0 ? '<button class="btn ghost sm" id="tw">This week</button>' : "") + "</div>" +
-        '<div class="schedstats" id="wstats"></div></div>' +
-      '<div class="schedscroll"><div id="wg"><p class="muted">Loading…</p></div></div>' +
-      '<p class="tiny" style="margin-top:10px">Tap × on a name to remove that sign-up. <span class="chip-b">B</span> = beginner spot.</p></div>' +
+      '<div class="card"><div class="toolbar" style="justify-content:space-between;margin:0 0 8px"><h2 style="margin:0">Battery Schedule</h2><div class="schedstats" id="wstats"></div></div>' +
+      '<div class="tabs" id="weeks"><button class="tab" id="pw" aria-label="Earlier weeks">‹</button>' +
+        wks.map(function (w) { return '<button class="tab' + (w === schedWeek ? " on" : "") + '" data-w="' + w + '">' + wlabel(w) + "</button>"; }).join("") +
+        '<button class="tab" id="nw" aria-label="Later weeks">›</button></div>' +
+      '<div class="tabs" id="dtabs">' + days.map(function (d, i) { return '<button class="tab' + (i === schedDay ? " on" : "") + '" data-d="' + i + '">' + DAYS[i] + " " + d.getDate() + '<span class="dc" data-dc="' + iso(d) + '"></span></button>'; }).join("") + "</div>" +
+      '<div id="slots"><p class="muted">Loading…</p></div></div>' +
       '<div class="card"><h2>Who\'s working this week</h2><div id="wwho"></div></div>';
-    $("wl").textContent = MON[mon.getMonth()] + " " + mon.getDate() + " – " + (sun.getMonth() !== mon.getMonth() ? MON[sun.getMonth()] + " " : "") + sun.getDate();
-    $("pw").onclick = function () { schedWeek--; drawSchedule(); };
-    $("nw").onclick = function () { schedWeek++; drawSchedule(); };
-    if ($("tw")) $("tw").onclick = function () { schedWeek = 0; drawSchedule(); };
+    $("weeks").querySelectorAll("[data-w]").forEach(function (b) { b.onclick = function () { schedWeek = +b.dataset.w; schedDay = null; drawSchedule(); }; });
+    $("pw").onclick = function () { schedWeek--; schedDay = null; drawSchedule(); };
+    $("nw").onclick = function () { schedWeek++; schedDay = null; drawSchedule(); };
+    $("dtabs").querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { schedDay = +b.dataset.d; drawSchedule(); }; });
 
     var mineS = ++schedSeq;
     var r = await sb.rpc("schedule_between", { d1: iso(mon), d2: iso(sun) });
     if (tab !== "schedule" || mineS !== schedSeq) return;
-    if (r.error) { $("wg").innerHTML = '<p class="error">Could not load the schedule.</p>'; return; }
+    if (r.error) { $("slots").innerHTML = '<p class="error">Could not load the schedule.</p>'; return; }
     var by = {}; (r.data || []).forEach(function (x) { by[x.slot_id] = x; });
     var types = data.types.filter(function (t) { return t.active; });
-    var days = []; for (var i = 0; i < 7; i++) { var d = new Date(mon); d.setDate(d.getDate() + i); days.push(d); }
-    var total = 0, open = 0, people = {}, cells = {};
+    var dayN = function (di) { return Object.keys(by).filter(function (k) { return k.slice(0, 10) === di; }).length; };
+    $("dtabs").querySelectorAll("[data-dc]").forEach(function (el) { var n = dayN(el.dataset.dc); el.textContent = " · " + n + "/" + data.settings.day_cap; });
 
-    var head = '<tr><th class="tcol">Shift</th>' + days.map(function (d, i) {
-      var di = iso(d), n = Object.keys(by).filter(function (k) { return k.slice(0, 10) === di; }).length;
-      var cls = (di === todayIso ? " today" : "") + (di < todayIso ? " past" : "");
-      return '<th class="dcol' + cls + '"><div class="dname">' + DAYS[i] + " " + d.getDate() + '</div><div class="dcount' + (n >= data.settings.day_cap ? " full" : "") + '">' + n + " / " + data.settings.day_cap + "</div></th>";
-    }).join("") + "</tr>";
-
-    var body = types.map(function (t) {
-      return '<tr><th class="tcol"><div class="tstart">' + esc(t.start_label) + '</div><div class="tend">to ' + esc(t.end_label) + "</div></th>" + days.map(function (d) {
-        var di = iso(d), chips = "", empty = 0, emptyB = 0;
-        slotsOf(t).forEach(function (suf) {
+    // Shift cards for the chosen day
+    var dd = days[schedDay], di = iso(dd), now = new Date();
+    var html = '<p class="small muted" style="margin:0 0 10px">' + DAYS[schedDay] + " " + MON[dd.getMonth()] + " " + dd.getDate() + ": " + dayN(di) + " of " + data.settings.day_cap + " spots taken</p>";
+    if (di < data.settings.schedule_start) { var sd = parseDate(data.settings.schedule_start); html += '<div class="slot muted">The schedule opens ' + DAYS[(sd.getDay() + 6) % 7] + ", " + MON[sd.getMonth()] + " " + sd.getDate() + ".</div>"; }
+    else html += types.map(function (t) {
+      var st = new Date(dd); st.setHours(+t.code.slice(0, 2), +t.code.slice(2), 0, 0); var closed = st < now;
+      return '<div class="slot"><div class="time">' + DAYS[schedDay] + " " + MON[dd.getMonth()] + " " + dd.getDate() + ", " + esc(t.start_label) + '</div><div class="back">Back by ' + esc(t.end_label) + "</div>" +
+        slotsOf(t).map(function (suf) {
           var id = di + "-" + t.code + suf, x = by[id], tr = suf.indexOf("-t") === 0;
-          if (x) {
-            total++; people[x.user_id] = people[x.user_id] || { name: x.full_name, n: 0 }; people[x.user_id].n++;
-            chips += '<span class="pchip' + (tr ? " beg" : "") + '">' + (tr ? '<span class="chip-b">B</span>' : "") + '<span class="pname" title="' + esc(x.full_name) + '">' + esc(shortName(x.full_name)) + '</span>' +
-              '<button title="Remove ' + esc(x.full_name) + '" aria-label="Remove ' + esc(x.full_name) + '" data-rm="' + esc(id) + '" data-name="' + esc(x.full_name) + '" data-when="' + esc(DAYS[(d.getDay() + 6) % 7] + " " + MON[d.getMonth()] + " " + d.getDate() + ", " + t.start_label) + '">×</button></span>';
-          } else if (tr) emptyB++; else empty++;
-        });
-        var past = di < todayIso;
-        if (!past) open += empty + emptyB;
-        var openTxt = past ? "" : [empty ? empty + " open" : "", emptyB ? emptyB + " beg." : ""].filter(Boolean).join(" · ");
-        cells[di + t.code] = { chips: chips, open: openTxt };
-        return '<td class="' + (di === todayIso ? "today" : "") + (past ? " past" : "") + '">' + chips + (openTxt ? '<div class="openslots">' + openTxt + "</div>" : "") + "</td>";
-      }).join("") + "</tr>";
+          var tag = tr ? '<span class="tag">BEGINNER · 25</span>' : "";
+          if (x) return '<div class="seat' + (tr ? " trainee" : "") + '"><span>' + tag + esc(x.full_name) + "</span>" +
+            '<button class="btn danger sm" data-rm="' + esc(id) + '" data-name="' + esc(x.full_name) + '" data-when="' + esc(DAYS[schedDay] + " " + MON[dd.getMonth()] + " " + dd.getDate() + ", " + t.start_label) + '">Remove</button></div>';
+          return '<div class="seat open' + (tr ? " trainee" : "") + '"><span' + (tr ? "" : ' style="color:var(--muted)"') + ">" + tag + (closed ? "Closed" : "Open") + "</span></div>";
+        }).join("") + "</div>";
     }).join("");
-    var mobile = window.innerWidth < 760;
-    schedLayout = mobile;
-    if (!mobile) {
-      $("wg").innerHTML = '<table class="schedgrid"><thead>' + head + "</thead><tbody>" + body + "</tbody></table>";
-    } else {
-      $("wg").innerHTML = days.map(function (d, i) {
-        var di = iso(d), n = Object.keys(by).filter(function (k) { return k.slice(0, 10) === di; }).length;
-        return '<div class="sday' + (di === todayIso ? " today" : "") + (di < todayIso ? " past" : "") + '"><div class="sdayhead"><b>' + DAYS[i] + " " + MON[d.getMonth()] + " " + d.getDate() + "</b>" +
-          (di === todayIso ? ' <span class="badge green">Today</span>' : "") + '<span class="dcount' + (n >= data.settings.day_cap ? " full" : "") + '">' + n + " / " + data.settings.day_cap + "</span></div>" +
-          types.map(function (t) { var c = cells[di + t.code];
-            return '<div class="srow"><div class="stime"><b>' + esc(t.start_label) + '</b><span>to ' + esc(t.end_label) + '</span></div><div class="sppl">' + c.chips + (c.open ? '<div class="openslots">' + c.open + "</div>" : "") + "</div></div>";
-          }).join("") + "</div>";
-      }).join("");
-    }
+    $("slots").innerHTML = html;
 
+    // Week totals and who's working
+    var total = 0, open = 0, people = {};
+    days.forEach(function (d) { var x = iso(d); types.forEach(function (t) { slotsOf(t).forEach(function (suf) {
+      var s2 = by[x + "-" + t.code + suf];
+      if (s2) { total++; people[s2.user_id] = people[s2.user_id] || { name: s2.full_name, n: 0 }; people[s2.user_id].n++; }
+      else if (x >= todayIso && x >= data.settings.schedule_start) open++;
+    }); }); });
     var list = Object.keys(people).map(function (k) { return people[k]; }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
     $("wstats").innerHTML = '<span class="badge green">' + total + " sign-up" + (total === 1 ? "" : "s") + '</span><span class="badge">' + list.length + " people</span>" +
       '<span class="badge' + (open ? " amber" : "") + '">' + open + " open spot" + (open === 1 ? "" : "s") + "</span>";
@@ -1145,7 +1131,7 @@
         }).join("") + "</tbody></table></div>"
       : '<p class="muted">Nobody has signed up for this week yet.</p>';
 
-    $("wg").querySelectorAll("[data-rm]").forEach(function (b) {
+    $("slots").querySelectorAll("[data-rm]").forEach(function (b) {
       b.onclick = async function () {
         if (!confirm("Remove " + b.dataset.name + " from " + b.dataset.when + "?")) return;
         var x = await sb.from("shift_signups").delete().eq("slot_id", b.dataset.rm).select();
