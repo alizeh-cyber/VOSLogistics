@@ -433,7 +433,8 @@
     var today = iso(new Date());
     var r = await Promise.all([
       sb.from("shift_signups").select("user_id,slot_id").gte("slot_id", today),
-      sb.from("payroll_entries").select("email,tasks,week_start,actual_pay,bonus"),
+      sb.from("payroll_entries").select("email,lime_name,tasks,week_start,actual_pay,bonus,bonus_note"),
+      sb.from("lime_names").select("lime_name,email"),
       sb.from("payroll_weeks").select("week_start,week_end").order("week_start", { ascending: false })
     ]);
     var up = {}, tasks = {}, lastWeek = {}, pay = {};
@@ -443,8 +444,9 @@
       if (!lastWeek[x.email] || x.week_start > lastWeek[x.email]) lastWeek[x.email] = x.week_start;
       (pay[x.email] = pay[x.email] || []).push(x);
     });
-    var ends = {}; (r[2].data || []).forEach(function (w) { ends[w.week_start] = w.week_end; });
-    rosterAct = { up: up, tasks: tasks, lastWeek: lastWeek, pay: pay, ends: ends, latest: (r[2].data || [])[0] || null };
+    var ends = {}; (r[3].data || []).forEach(function (w) { ends[w.week_start] = w.week_end; });
+    var limeOf = {}; (r[2].data || []).forEach(function (l) { if (!limeOf[l.email]) limeOf[l.email] = l.lime_name; });
+    rosterAct = { up: up, tasks: tasks, lastWeek: lastWeek, pay: pay, ends: ends, weeks: r[3].data || [], limeOf: limeOf, latest: (r[3].data || [])[0] || null };
     if (tab === "roster" && $("rtable")) rosterTable();
   }
   function earningsFor(a, login) {
@@ -458,6 +460,7 @@
     var end = function (x) { return rosterAct.ends[x.week_start] || x.week_start; };
     var lw = L ? rows.filter(function (x) { return x.week_start === L.week_start; }) : [];
     return {
+      rows: rows, emails: emails.filter(Boolean),
       latest: L, week: lw.reduce(function (t, x) { return t + Number(x.actual_pay); }, 0), weekTasks: lw.reduce(function (t, x) { return t + x.tasks; }, 0),
       month: sum(function (x) { return end(x).slice(0, 7) === ym; }), monthName: ["January","February","March","April","May","June","July","August","September","October","November","December"][+ym.slice(5, 7) - 1],
       ytd: sum(function (x) { return end(x).slice(0, 4) === y; }), year: y,
@@ -522,6 +525,20 @@
               '<div><span>This month</span><b>' + money(e.month) + "</b><em>" + esc(e.monthName) + "</em></div>" +
               '<div><span>Year to date</span><b>' + money(e.ytd) + "</b><em>" + esc(e.year) + (e.ytdBonus ? " · includes " + (e.ytdBonus < 0 ? "−" : "") + money(Math.abs(e.ytdBonus)) + " bonus" : "") + "</em></div></div></div>";
           })() +
+          (function () {
+            var e = earningsFor(a, login); if (!e) return "";
+            var sg = function (n) { return (n < 0 ? "−" : "+") + money(Math.abs(n)); };
+            var bl = e.rows.filter(function (x) { return +x.bonus; }).sort(function (p, q) { return q.week_start.localeCompare(p.week_start); });
+            var tot = bl.reduce(function (t, x) { return t + Number(x.bonus); }, 0);
+            return '<div class="rsec"><h4>Bonuses' + (bl.length ? ' <span class="tiny">(total ' + sg(tot) + ")</span>" : "") + "</h4>" +
+              (bl.length ? '<table class="small" style="margin:0 0 8px"><tbody>' + bl.map(function (x) {
+                return "<tr><td>" + esc(weekLabel(x.week_start, rosterAct.ends[x.week_start] || x.week_start).replace(/, \d{4}$/, "")) + '</td><td class="num"><b>' + sg(+x.bonus) + '</b></td><td class="tiny">' + esc(x.bonus_note || "") + "</td></tr>"; }).join("") + "</tbody></table>"
+                : '<p class="tiny" style="margin:0 0 8px">No bonuses yet.</p>') +
+              (rosterAct.weeks.length ? '<div class="hrow" style="gap:6px;flex-wrap:wrap"><select data-bnw="' + a.user_id + '" style="max-width:200px">' + rosterAct.weeks.map(function (w) { return '<option value="' + w.week_start + '">' + esc(weekLabel(w.week_start, w.week_end)) + "</option>"; }).join("") + "</select>" +
+                '<input type="number" step="0.01" placeholder="Amount $" data-bna="' + a.user_id + '" style="max-width:120px"><input type="text" maxlength="120" placeholder="Reason (they see this)" data-bnn="' + a.user_id + '" style="max-width:220px">' +
+                '<button class="btn sm" data-bnadd="' + a.user_id + '" data-login="' + esc(login) + '">Add bonus</button></div><p class="tiny" style="margin-top:4px">Adds to their pay for that week. Use a negative amount for a deduction.</p>'
+                : '<p class="tiny">Upload a Lime week first to add a bonus.</p>') + "</div>";
+          })() +
           '<div class="rsec"><h4>Documents</h4>' + (w
             ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">' + (w.pay_plan !== a.pay_plan ? "Signed under an older pay plan" : "Signed an older version of the agreement") + "</b> on " : "Signed ") + esc(fmtDate(w.signed_at)) + '</p>' + (w.home_address ? '<p class="small" style="margin:0 0 6px">Home address: ' + esc(w.home_address) + "</p>" : "") +
               '<p class="small" style="margin:0 0 6px">DL / ID #: <span class="mono">' + esc(VosVault.mask(w.id_number)) + "</span>" + (w.id_number_enc ? ' <button class="linkbtn" data-dl="' + esc(w.id) + '">Show</button>' : ' <span class="tiny muted">(not encrypted yet)</span>') + "</p>" +
@@ -551,6 +568,20 @@
       var w = data.waivers.filter(function (x) { return x.id === b.dataset.dl; })[0];
       try { await ensureUnlocked(); b.previousElementSibling.textContent = await VosVault.decryptText(w.id_number_enc); b.remove(); }
       catch (e) { if (e && e.code !== "cancelled") alert("Could not unlock that number."); }
+    }; });
+    T.querySelectorAll("[data-bnadd]").forEach(function (b) { b.onclick = async function () {
+      var uid = b.dataset.bnadd, a = data.assoc.filter(function (x) { return x.user_id === uid; })[0];
+      var ws = T.querySelector('[data-bnw="' + uid + '"]').value, amt = Math.round((+T.querySelector('[data-bna="' + uid + '"]').value || 0) * 100) / 100, note = T.querySelector('[data-bnn="' + uid + '"]').value.trim();
+      if (!amt) { alert("Enter an amount."); return; }
+      var e = earningsFor(a, b.dataset.login);
+      var inWeek = e.rows.filter(function (x) { return x.week_start === ws; })[0];
+      var email = inWeek ? inWeek.email : (e.rows[0] ? e.rows[0].email : e.emails.filter(function (m) { return rosterAct.limeOf[m]; })[0] || b.dataset.login);
+      var lime = inWeek ? inWeek.lime_name : (rosterAct.limeOf[email] || (e.rows[0] && e.rows[0].lime_name) || "bonus:" + email);
+      b.disabled = true;
+      var x = await addBonus(ws, lime, email, amt, note);
+      b.disabled = false;
+      if (x.error) { alert("Could not save: " + x.error.message); return; }
+      rosterOpen[uid] = true; await loadRosterActivity();
     }; });
     T.querySelectorAll("[data-revoke]").forEach(function (b) { b.onclick = function () { if (confirm("Remove this associate's access to the schedule? Their existing sign-ups stay until you remove them.")) setStatus(b.dataset.revoke, "declined"); }; });
     T.querySelectorAll("[data-mkadmin],[data-unadmin]").forEach(function (b) {
@@ -840,6 +871,12 @@
     el = $("cutChart"); if (el && Math.abs(el.clientWidth - (+el.dataset.w || 0)) > 8) renderCutChart();
   });
 
+  // Adds a bonus to someone's pay for an uploaded week (adds to any bonus already there).
+  async function addBonus(ws, lime, email, amt, note) {
+    var ex = await sb.from("payroll_entries").select("bonus,bonus_note").eq("week_start", ws).eq("lime_name", lime).maybeSingle();
+    if (ex.data) return sb.from("payroll_entries").update({ bonus: Math.round((+ex.data.bonus + amt) * 100) / 100, bonus_note: [ex.data.bonus_note, note].filter(Boolean).join(" · ") || null, updated_at: new Date().toISOString() }).eq("week_start", ws).eq("lime_name", lime);
+    return sb.from("payroll_entries").insert({ week_start: ws, lime_name: lime, email: email, tasks: 0, gross: 0, fee_per_task: 0, fee_override: true, bonus: amt, bonus_note: note || null, manual: true });
+  }
   // ---------- Bonuses (every bonus on record, plus a form to add one) ----------
   var lastWeeks = [];
   async function drawBonuses(weeks) {
@@ -876,14 +913,7 @@
       if (!lime) { err.textContent = "Choose who the bonus is for."; return; }
       if (!amt) { err.textContent = "Enter an amount."; return; }
       this.disabled = true;
-      var ex = await sb.from("payroll_entries").select("bonus,bonus_note").eq("week_start", ws).eq("lime_name", lime).maybeSingle();
-      var x;
-      if (ex.data) {
-        x = await sb.from("payroll_entries").update({ bonus: Math.round((+ex.data.bonus + amt) * 100) / 100, bonus_note: [ex.data.bonus_note, note].filter(Boolean).join(" · ") || null, updated_at: new Date().toISOString() }).eq("week_start", ws).eq("lime_name", lime);
-      } else {
-        var em = names.filter(function (n) { return n.lime_name === lime; })[0].email;
-        x = await sb.from("payroll_entries").insert({ week_start: ws, lime_name: lime, email: em, tasks: 0, gross: 0, fee_per_task: 0, fee_override: true, bonus: amt, bonus_note: note || null, manual: true });
-      }
+      var x = await addBonus(ws, lime, names.filter(function (n) { return n.lime_name === lime; })[0].email, amt, note);
       this.disabled = false;
       if (x.error) { err.textContent = "Could not save: " + x.error.message; return; }
       drawBonuses(); drawTeamTasks(lastWeeks);

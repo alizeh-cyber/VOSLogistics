@@ -368,14 +368,13 @@
     var money = function (n) { return "$" + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ","); };
     var sgn = function (n) { return (n < 0 ? "−" : "+") + money(Math.abs(n)); };
     var anyB = rows.some(function (x) { return Number(x.bonus || 0) !== 0; }), anyA = rows.some(function (x) { return Number(x.adjustment || 0) !== 0; });
-    var totB = rows.filter(function (x) { return x.week_end.slice(0, 4) === String(new Date().getFullYear()); }).reduce(function (a, x) { return a + Number(x.bonus || 0); }, 0);
     var now = new Date(), ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0"), y = String(now.getFullYear());
     var sum = function (f) { return rows.filter(f).reduce(function (a, x) { return a + Number(x.actual_pay); }, 0); };
     var lbl = function (a, b) { var x = parseDate(a), z = parseDate(b); return MON[x.getMonth()] + " " + x.getDate() + " – " + (z.getMonth() !== x.getMonth() ? MON[z.getMonth()] + " " : "") + z.getDate(); };
     box.innerHTML = '<div class="stats">' +
       '<div class="stat"><div class="k">Latest week</div><div class="v">' + money(rows[0].actual_pay) + '</div><div class="s">' + lbl(rows[0].week_start, rows[0].week_end) + " · " + rows[0].tasks + " tasks</div></div>" +
       '<div class="stat"><div class="k">This month</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 7) === ym; })) + "</div></div>" +
-      '<div class="stat"><div class="k">This year</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 4) === y; })) + "</div>" + (totB ? '<div class="s">includes ' + sgn(totB) + " bonus</div>" : "") + "</div></div>" +
+      '<div class="stat"><div class="k">This year</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 4) === y; })) + "</div></div></div></div>" +
       '<div class="card"><h2>Weekly earnings</h2><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th>' + (anyB ? '<th class="num">Bonus</th>' : "") + (anyA ? '<th class="num">Adjustment</th>' : "") + '<th class="num">Pay</th></tr></thead><tbody>' +
       rows.map(function (x) { var b = Number(x.bonus || 0), a = Number(x.adjustment || 0);
         return "<tr><td>" + lbl(x.week_start, x.week_end) + ", " + x.week_end.slice(0, 4) + (x.notes ? '<div class="small muted">' + esc(x.notes) + "</div>" : "") + '</td><td class="num">' + x.tasks + "</td>" +
