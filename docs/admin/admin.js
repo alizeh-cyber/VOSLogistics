@@ -901,21 +901,50 @@
       return m.length === 1 ? m[0].email : "";
     }
     $("mapBox").innerHTML = '<div class="card warn" style="margin-top:14px"><h3>Who is who? (only needed once per name)</h3><p class="small">These Lime names are new. Pick the person each one belongs to. Next time they\'ll be matched automatically.</p>' +
-      unknown.map(function (x) { return '<div class="row" style="align-items:center;margin-top:8px"><div style="flex:0 0 140px"><b>' + esc(x.limeName) + '</b><div class="tiny">' + x.tasks + " tasks</div></div><div><select data-map=\"" + esc(x.limeName) + '">' + peopleOptions(guess(x.limeName), "Choose a person…") + "</select></div></div>"; }).join("") +
+      unknown.map(function (x, i) {
+        return '<div class="maprow" style="margin-top:10px"><div class="row" style="align-items:center"><div style="flex:0 0 140px"><b>' + esc(x.limeName) + '</b><div class="tiny">' + x.tasks + " tasks</div></div><div><select data-map=\"" + esc(x.limeName) + '" data-i="' + i + '">' + peopleOptions(guess(x.limeName), "Choose a person…") + '<option value="__new">+ Not in the system: add a new person…</option></select></div></div>' +
+          '<div class="newp" id="newp' + i + '" hidden style="margin:8px 0 0;padding:12px 14px;border:1px dashed var(--line);border-radius:10px;background:#fff">' +
+          '<p class="small muted" style="margin:0 0 6px">This adds them to the team list. When they create a portal account with this email, they\'ll see their pay automatically.</p>' +
+          '<div class="row"><div><label for="npName' + i + '">Full name</label><input type="text" id="npName' + i + '" maxlength="80" value="' + esc(x.limeName) + '"></div>' +
+          '<div><label for="npEmail' + i + '">Email</label><input type="email" id="npEmail' + i + '"></div>' +
+          '<div><label for="npPhone' + i + '">Phone (optional)</label><input type="tel" id="npPhone' + i + '" maxlength="30"></div></div>' +
+          '<label for="npPlan' + i + '">Pay plan</label><select id="npPlan' + i + '" style="max-width:340px">' + planOptions("scale_100") + "</select></div></div>";
+      }).join("") +
       '<button class="btn" style="margin-top:14px" id="mapGo">Save and add the week</button></div>';
+    $("mapBox").querySelectorAll("select[data-map]").forEach(function (s) {
+      s.onchange = function () { var box = $("newp" + s.dataset.i); box.hidden = s.value !== "__new"; if (!box.hidden) $("npEmail" + s.dataset.i).focus(); };
+    });
     $("mapGo").onclick = async function () {
-      var picks = [], missing = [];
-      $("mapBox").querySelectorAll("select[data-map]").forEach(function (s) { if (!s.value) missing.push(s.dataset.map); else picks.push({ lime_name: s.dataset.map, email: s.value, updated_at: new Date().toISOString() }); });
+      err.textContent = "";
+      var picks = [], missing = [], adds = [], bad = [];
+      $("mapBox").querySelectorAll("select[data-map]").forEach(function (s) {
+        if (!s.value) { missing.push(s.dataset.map); return; }
+        if (s.value === "__new") {
+          var i = s.dataset.i, row = { full_name: $("npName" + i).value.trim(), email: $("npEmail" + i).value.trim().toLowerCase(), phone: $("npPhone" + i).value.trim(), pay_plan: $("npPlan" + i).value };
+          if (!row.full_name || !/^\S+@\S+\.\S+$/.test(row.email)) { bad.push(s.dataset.map); return; }
+          adds.push(row); picks.push({ lime_name: s.dataset.map, email: row.email, updated_at: new Date().toISOString() });
+        } else picks.push({ lime_name: s.dataset.map, email: s.value, updated_at: new Date().toISOString() });
+      });
       if (missing.length) { err.textContent = "Please choose a person for: " + missing.join(", "); return; }
+      if (bad.length) { err.textContent = "Please enter a name and a valid email for the new person: " + bad.join(", "); return; }
+      for (var k = 0; k < adds.length; k++) {
+        var known = (data.people || []).some(function (p) { return p.email === adds[k].email; });
+        if (known) continue; // already on the team: just link the Lime name to them
+        var ins = await sb.from("roster_invites").insert(adds[k]);
+        if (ins.error && ins.error.code !== "23505") { err.textContent = "Could not add " + adds[k].full_name + ": " + ins.error.message; return; }
+      }
       var x = await sb.from("lime_names").upsert(picks);
       if (x.error) { err.textContent = "Could not save: " + x.error.message; return; }
-      $("mapBox").innerHTML = ""; doImport(rep, file.name);
+      if ($("mapBox")) $("mapBox").innerHTML = "";
+      if (adds.length) { await loadAll(); await loadPeople(); }
+      doImport(rep, file.name);
     };
   }
   async function doImport(rep, fileName) {
     var err = $("upErr");
     var r = await sb.rpc("payroll_import", { p_start: rep.weekStart, p_end: rep.weekEnd, p_rows: rep.rows, p_file: fileName, p_lime_tasks: rep.totalTasks, p_lime_fee: rep.totalFee });
-    if (r.error) { err.textContent = "Could not add the week: " + r.error.message; return; }
+    if (r.error) { if ($("upErr")) $("upErr").textContent = "Could not add the week: " + r.error.message; else alert("Could not add the week: " + r.error.message); return; }
+    if (!$("upMsg")) return; // you switched tabs while it was saving; the week is saved
     $("upMsg").textContent = "Added: week " + weekLabel(rep.weekStart, rep.weekEnd) + " for " + r.data.length + " people. Their Earnings tabs are updated.";
     $("limePdf").value = ""; payWeek = rep.weekStart; loadWeeks();
   }
