@@ -751,14 +751,14 @@
     if (seq !== ovSeq || !$("overview")) return;
     var by = {}, r2 = function (n) { return Math.round(n * 100) / 100; };
     (e.data || []).forEach(function (x) {
-      var b = by[x.week_start] = by[x.week_start] || { gross: 0, bonus: 0, pay: 0, people: 0, lime: 0, mkt: 0 };
-      b.gross += +x.gross; b.bonus += +x.bonus; b.pay += +x.actual_pay; b.lime += +(x.lime_bonus || 0); b.mkt += +(x.marketing_fee || 0); if (x.tasks > 0) b.people++;
+      var b = by[x.week_start] = by[x.week_start] || { gross: 0, bonus: 0, pay: 0, people: 0, lime: 0, mkt: 0, posb: 0 };
+      b.gross += +x.gross; b.bonus += +x.bonus; b.pay += +x.actual_pay; b.lime += +(x.lime_bonus || 0); b.mkt += +(x.marketing_fee || 0); b.posb += Math.max(0, +x.bonus); if (x.tasks > 0) b.people++;
     });
     ovPts = shown.map(function (w) {
-      var b = by[w.week_start] || { gross: 0, bonus: 0, pay: 0, people: 0, lime: 0, mkt: 0 };
+      var b = by[w.week_start] || { gross: 0, bonus: 0, pay: 0, people: 0, lime: 0, mkt: 0, posb: 0 };
       var cut = r2(b.gross - (b.pay - b.bonus));
       return { ws: w.week_start, range: weekLabel(w.week_start, w.week_end), label: fmtShort(w.week_start), tasks: w.lime_tasks || 0, people: b.people,
-        gross: r2(b.gross), cut: cut, bonus: r2(b.bonus), lime: r2(b.lime), mkt: r2(b.mkt), paid: r2(b.pay), pct: b.gross ? Math.round(cut / b.gross * 1000) / 10 : 0 };
+        gross: r2(b.gross), cut: cut, bonus: r2(b.bonus), posb: r2(b.posb), lime: r2(b.lime), mkt: r2(b.mkt), vosb: b.lime ? r2(Math.max(0, b.lime - b.posb - b.mkt)) : 0, paid: r2(b.pay), pct: b.gross ? Math.round(cut / b.gross * 1000) / 10 : 0 };
     });
     var L = ovPts[ovPts.length - 1], P = ovPts.length > 1 ? ovPts[ovPts.length - 2] : null;
     var nf = function (n) { return Number(n).toLocaleString("en-US"); };
@@ -774,12 +774,12 @@
         '<div><span>VOS cut</span><b>' + money(L.cut) + "</b>" + delta(L.cut, P && P.cut, true) + "</div>" +
         '<div><span>Team tasks</span><b>' + nf(L.tasks) + "</b>" + delta(L.tasks, P && P.tasks) + "</div>" +
         '<div><span>Lime paid for work</span><b>' + money(L.gross) + "</b><em>" + L.pct + "% kept by VOS · " + L.people + " people</em></div>" +
-        '<div><span>Lime bonus to VOS</span><b>' + money(L.lime) + "</b><em>Bonuses to associates: " + (L.bonus < 0 ? "−" : "") + money(Math.abs(L.bonus)) + "</em></div>" +
+        '<div><span>VOS bonus</span><b>' + money(L.vosb) + "</b><em>Lime bonus " + money(L.lime) + " − associates " + money(L.posb) + " − marketing " + money(L.mkt) + "</em></div>" +
       "</div>" +
       '<div class="tt-chart" id="ovChart" role="img"></div>' +
-      '<p class="tiny ov-foot">Last ' + ovPts.length + " weeks: <b>" + money(sum("cut")) + "</b> VOS cut · <b>" + nf(sum("tasks")) + "</b> tasks · <b>" + money(sum("lime")) + "</b> Lime bonus to VOS · <b>" + money(sum("bonus")) + "</b> bonuses to associates (both separate). Click a bar to open that week.</p>" +
-      '<details class="tt-table"><summary class="small">Show as table</summary><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th><th class="num">Lime paid</th><th class="num">VOS cut</th><th class="num">% kept</th><th class="num">Lime bonus (VOS)</th><th class="num">Bonuses to associates</th><th class="num">Marketing fees</th><th class="num">Paid out</th></tr></thead><tbody>' +
-        ovPts.slice().reverse().map(function (p) { return "<tr><td>" + esc(p.range) + '</td><td class="num">' + nf(p.tasks) + '</td><td class="num">' + money(p.gross) + '</td><td class="num"><b>' + money(p.cut) + '</b></td><td class="num">' + p.pct + '%</td><td class="num">' + money(p.lime) + '</td><td class="num">' + money(p.bonus) + '</td><td class="num">' + money(p.mkt) + '</td><td class="num">' + money(p.paid) + "</td></tr>"; }).join("") +
+      '<p class="tiny ov-foot">Last ' + ovPts.length + " weeks: <b>" + money(sum("cut")) + "</b> VOS cut · <b>" + nf(sum("tasks")) + "</b> tasks · <b>" + money(sum("vosb")) + "</b> VOS bonus · <b>" + money(sum("cut") + sum("vosb")) + "</b> VOS earnings in total. Click a bar to open that week.</p>" +
+      '<details class="tt-table"><summary class="small">Show as table</summary><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th><th class="num">Lime paid</th><th class="num">VOS cut</th><th class="num">% kept</th><th class="num">Lime bonus</th><th class="num">Bonuses to associates</th><th class="num">Marketing</th><th class="num">VOS bonus</th><th class="num">VOS earnings</th><th class="num">Paid out</th></tr></thead><tbody>' +
+        ovPts.slice().reverse().map(function (p) { return "<tr><td>" + esc(p.range) + '</td><td class="num">' + nf(p.tasks) + '</td><td class="num">' + money(p.gross) + '</td><td class="num"><b>' + money(p.cut) + '</b></td><td class="num">' + p.pct + '%</td><td class="num">' + money(p.lime) + '</td><td class="num">' + money(p.bonus) + '</td><td class="num">' + money(p.mkt) + '</td><td class="num">' + money(p.vosb) + '</td><td class="num"><b>' + money(p.cut + p.vosb) + '</b></td><td class="num">' + money(p.paid) + "</td></tr>"; }).join("") +
       "</tbody></table></div></details>";
     box.querySelectorAll(".ovseg button").forEach(function (b) { b.onclick = function () { ovMode = b.dataset.m; try { localStorage.setItem("vosOvMode", ovMode); } catch (e) {} renderOvChart(); }; });
     renderOvChart();
@@ -793,7 +793,7 @@
     barChart("ovChart", ovPts, cut ? function (v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); } : function (v) { return Number(v).toLocaleString("en-US"); },
       cut ? "#2f5d8a" : "#3f7d1c", function (p) {
         return "<b>" + esc(p.range) + "</b><br>" + (cut ? "VOS cut " + money(p.cut) + " (" + p.pct + "%)" : Number(p.tasks).toLocaleString("en-US") + " tasks · " + p.people + " people") +
-          (p.lime ? '<br><span class="muted">Lime bonus to VOS ' + money(p.lime) + "</span>" : "") +
+          (p.lime ? '<br><span class="muted">VOS bonus ' + money(p.vosb) + " (of " + money(p.lime) + " Lime bonus)</span>" : "") +
           (p.bonus ? '<br><span class="muted">Bonuses to associates ' + money(p.bonus) + "</span>" : "");
       });
   }
@@ -924,11 +924,11 @@
       (function () {
         var lb = rows.filter(function (e) { return +e.lime_bonus; }), mf = rows.filter(function (e) { return +e.marketing_fee; });
         if (!lb.length && !mf.length) return "";
-        return '<h3 class="sep-h">Kept separate <span class="tiny">(not part of anyone\'s pay or the VOS cut)</span></h3><div class="tablewrap"><table class="sep"><tbody>' +
+        return '<h3 class="sep-h">Bonus and marketing <span class="tiny">(not part of anyone\'s pay)</span></h3><div class="tablewrap"><table class="sep"><tbody>' +
           lb.map(function (e) { return '<tr><td><b>Lime bonus</b> <span class="badge">Paid to VOS</span></td><td>' + esc(personName(e.email)) + "\'s account</td>" +
-            '<td class="num"><b>' + money(e.lime_bonus) + '</b></td><td class="num">' + (+e.bonus ? '<span class="tiny">' + money(e.bonus) + " given as bonus</span>" : '<button class="linkbtn" data-alloc="' + esc(e.lime_name) + '" data-amt="' + e.lime_bonus + '">Give to ' + esc(personName(e.email).split(" ")[0]) + "</button>") + "</td></tr>" +
+            '<td class="num"><b>' + money(e.lime_bonus) + '</b></td><td class="num"><button class="linkbtn" data-alloc="1" data-amt="' + e.lime_bonus + '">Give some to an associate</button></td></tr>' +
             (function () { var paid = rows.reduce(function (t, x) { return t + Math.max(0, +x.bonus); }, 0), mk = rows.reduce(function (t, x) { return t + +(x.marketing_fee || 0); }, 0), left = Math.max(0, +e.lime_bonus - paid - mk);
-              return '<tr><td class="tiny" colspan="2">Minus bonuses given out (' + money(paid) + ") and marketing (" + money(mk) + ")" + "</td><td class=\"num\"><b>" + money(left) + '</b></td><td class="tiny num">' + esc(personName(e.email).split(" ")[0]) + "\'s bonus · shows separately in their portal</td></tr>"; })(); }).join("") +
+              return '<tr class="vosb"><td colspan="2"><b>VOS bonus</b> <span class="tiny">Lime bonus − bonuses to associates (' + money(paid) + ") − marketing (" + money(mk) + ")</span></td><td class=\"num\"><b>" + money(left) + '</b></td><td class="tiny num">VOS earnings · admin only</td></tr>'; })(); }).join("") +
           mf.map(function (e) { return '<tr><td><b>Marketing fee</b></td><td>' + esc(personName(e.email)) + '</td><td class="num"><b>' + money(e.marketing_fee) + '</b></td><td></td></tr>'; }).join("") +
           "</tbody></table></div>";
       })() +
@@ -945,8 +945,8 @@
     $("payBox").querySelectorAll("[data-bonus]").forEach(function (i) { i.onchange = function () { save(i.dataset.bonus, { bonus: +i.value || 0 }).then(function () { drawBonuses(); }); }; });
     $("payBox").querySelectorAll("[data-alloc]").forEach(function (b) { b.onclick = function () {
       if (!$("bnWho")) return;
-      $("bnWho").value = b.dataset.alloc; $("bnWeek").value = w.week_start; $("bnAmt").value = (+b.dataset.amt).toFixed(2); $("bnNote").value = "Lime bonus";
-      $("bonusCard").scrollIntoView({ behavior: "smooth", block: "center" }); $("bnAmt").focus();
+      $("bnWho").value = ""; $("bnWeek").value = w.week_start; $("bnAmt").value = ""; $("bnNote").value = "Bonus";
+      $("bonusCard").scrollIntoView({ behavior: "smooth", block: "center" }); $("bnWho").focus();
     }; });
     $("payBox").querySelectorAll("[data-adj]").forEach(function (i) { i.onchange = function () { save(i.dataset.adj, { adjustment: +i.value || 0 }); }; });
     $("payBox").querySelectorAll("[data-auto]").forEach(function (b) { b.onclick = async function () {
@@ -1057,7 +1057,7 @@
     return new Promise(function (resolve) {
       var m = modal('<h2>Allocate this week\'s Lime bonus</h2>' +
         '<p class="small">Week ' + esc(weekLabel(rep.weekStart, rep.weekEnd)) + ". Lime paid " + owners.map(function (o) { return "<b>" + money(o.limeBonus) + "</b> on " + esc(personName(emailOf[o.limeName] || o.limeName)) + "'s account"; }).join(" and ") +
-        ". The bonus goes to VOS. Decide how much goes to associates before this week is added.</p>" +
+        ". Allocate bonuses to associates and the marketing fee before this week is added. Whatever is left is VOS\'s bonus.</p>" +
         '<h3 class="sep-h" style="margin-top:14px">Give to associates</h3><div id="baLines"></div>' +
         '<button type="button" class="linkbtn" id="baMore" style="margin-top:6px">+ Add another person</button>' +
         owners.map(function (o) { return '<h3 class="sep-h">Marketing fee</h3><div class="hrow" style="gap:8px;align-items:center"><input type="number" step="0.01" min="0" data-bamk="' + esc(o.limeName) + '" placeholder="$ 0.00" style="max-width:140px"><span class="tiny">Recorded separately; not part of anyone\'s pay.</span></div>'; }).join("") +
@@ -1086,8 +1086,8 @@
       };
       var upd = function () {
         var r = read(), left = Math.round((total - r.given - r.mkT) * 100) / 100;
-        m.querySelector("#baSum").innerHTML = '<div><span>Lime bonus</span><b>' + money(total) + '</b></div><div><span>To associates</span><b>' + money(r.given) + '</b></div><div><span>Marketing</span><b>' + money(r.mkT) + '</b></div><div class="' + (left < 0 ? "neg" : "") + '"><span>' + esc(first(owners[0].limeName)) + "'s bonus</span><b>" + (left < 0 ? "−" : "") + money(Math.abs(left)) + "</b></div>" +
-          '<p class="tiny" style="grid-column:1/-1;margin:4px 0 0">' + (left < 0 ? "That's more than the Lime bonus. Lower an amount." : "The rest is " + esc(first(owners[0].limeName)) + "'s bonus. It shows in their portal as \"My bonus\", separate from their weekly pay.") + "</p>";
+        m.querySelector("#baSum").innerHTML = '<div><span>Lime bonus</span><b>' + money(total) + '</b></div><div><span>To associates</span><b>' + money(r.given) + '</b></div><div><span>Marketing</span><b>' + money(r.mkT) + '</b></div><div class="' + (left < 0 ? "neg" : "") + '"><span>VOS bonus</span><b>' + (left < 0 ? "−" : "") + money(Math.abs(left)) + "</b></div>" +
+          '<p class="tiny" style="grid-column:1/-1;margin:4px 0 0">' + (left < 0 ? "That's more than the Lime bonus. Lower an amount." : "The rest is VOS's bonus. It counts as VOS earnings and only shows in the admin console.") + "</p>";
         return left;
       };
       m.querySelectorAll("[data-bamk]").forEach(function (i) { i.oninput = upd; });

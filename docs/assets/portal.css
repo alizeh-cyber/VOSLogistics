@@ -498,3 +498,4 @@ table.sep tr:first-child td { border-top:0; }
 .ba-sum b { font-size:17px; font-variant-numeric:tabular-nums; }
 .ba-sum .neg b { color:var(--err); }
 @media (max-width:560px) { .ba-line { grid-template-columns:1fr 1fr; } .ba-line .baNote { grid-column:1; } .ba-sum { grid-template-columns:1fr 1fr; } }
+table.sep tr.vosb td { background:var(--accent-soft); }
