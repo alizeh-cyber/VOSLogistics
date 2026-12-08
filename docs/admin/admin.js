@@ -926,7 +926,9 @@
         if (!lb.length && !mf.length) return "";
         return '<h3 class="sep-h">Kept separate <span class="tiny">(not part of anyone\'s pay or the VOS cut)</span></h3><div class="tablewrap"><table class="sep"><tbody>' +
           lb.map(function (e) { return '<tr><td><b>Lime bonus</b> <span class="badge">Paid to VOS</span></td><td>' + esc(personName(e.email)) + "\'s account</td>" +
-            '<td class="num"><b>' + money(e.lime_bonus) + '</b></td><td class="num">' + (+e.bonus ? '<span class="tiny">' + money(e.bonus) + " given as bonus</span>" : '<button class="linkbtn" data-alloc="' + esc(e.lime_name) + '" data-amt="' + e.lime_bonus + '">Give to ' + esc(personName(e.email).split(" ")[0]) + "</button>") + "</td></tr>"; }).join("") +
+            '<td class="num"><b>' + money(e.lime_bonus) + '</b></td><td class="num">' + (+e.bonus ? '<span class="tiny">' + money(e.bonus) + " given as bonus</span>" : '<button class="linkbtn" data-alloc="' + esc(e.lime_name) + '" data-amt="' + e.lime_bonus + '">Give to ' + esc(personName(e.email).split(" ")[0]) + "</button>") + "</td></tr>" +
+            (function () { var paid = rows.reduce(function (t, x) { return t + Math.max(0, +x.bonus); }, 0), mk = rows.reduce(function (t, x) { return t + +(x.marketing_fee || 0); }, 0), left = Math.max(0, +e.lime_bonus - paid - mk);
+              return '<tr><td class="tiny" colspan="2">Minus bonuses given out (' + money(paid) + ") and marketing (" + money(mk) + ")" + "</td><td class=\"num\"><b>" + money(left) + '</b></td><td class="tiny num">not paid out · shows separately in ' + esc(personName(e.email).split(" ")[0]) + "\'s portal</td></tr>"; })(); }).join("") +
           mf.map(function (e) { return '<tr><td><b>Marketing fee</b></td><td>' + esc(personName(e.email)) + '</td><td class="num"><b>' + money(e.marketing_fee) + '</b></td><td></td></tr>'; }).join("") +
           "</tbody></table></div>";
       })() +
