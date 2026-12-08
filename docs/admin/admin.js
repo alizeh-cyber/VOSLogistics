@@ -433,7 +433,7 @@
     var today = iso(new Date());
     var r = await Promise.all([
       sb.from("shift_signups").select("user_id,slot_id").gte("slot_id", today),
-      sb.from("payroll_entries").select("email,tasks,week_start,actual_pay"),
+      sb.from("payroll_entries").select("email,tasks,week_start,actual_pay,bonus"),
       sb.from("payroll_weeks").select("week_start,week_end").order("week_start", { ascending: false })
     ]);
     var up = {}, tasks = {}, lastWeek = {}, pay = {};
@@ -460,7 +460,8 @@
     return {
       latest: L, week: lw.reduce(function (t, x) { return t + Number(x.actual_pay); }, 0), weekTasks: lw.reduce(function (t, x) { return t + x.tasks; }, 0),
       month: sum(function (x) { return end(x).slice(0, 7) === ym; }), monthName: ["January","February","March","April","May","June","July","August","September","October","November","December"][+ym.slice(5, 7) - 1],
-      ytd: sum(function (x) { return end(x).slice(0, 4) === y; }), year: y
+      ytd: sum(function (x) { return end(x).slice(0, 4) === y; }), year: y,
+      ytdBonus: rows.filter(function (x) { return end(x).slice(0, 4) === y; }).reduce(function (t, x) { return t + Number(x.bonus || 0); }, 0)
     };
   }
   function rosterState(a) {
@@ -519,7 +520,7 @@
             return '<div class="rsec rearn"><h4>Earnings <span class="tiny">(actual pay)</span></h4><div class="earn3">' +
               '<div><span>Latest week</span><b>' + money(e.week) + '</b><em>' + (e.latest ? esc(wl) + " · " + e.weekTasks + " tasks" : "No weeks uploaded yet") + "</em></div>" +
               '<div><span>This month</span><b>' + money(e.month) + "</b><em>" + esc(e.monthName) + "</em></div>" +
-              '<div><span>Year to date</span><b>' + money(e.ytd) + "</b><em>" + esc(e.year) + "</em></div></div></div>";
+              '<div><span>Year to date</span><b>' + money(e.ytd) + "</b><em>" + esc(e.year) + (e.ytdBonus ? " · includes " + (e.ytdBonus < 0 ? "−" : "") + money(Math.abs(e.ytdBonus)) + " bonus" : "") + "</em></div></div></div>";
           })() +
           '<div class="rsec"><h4>Documents</h4>' + (w
             ? '<p class="small" style="margin:0 0 6px">' + (st === "needs" ? '<b class="warnt">' + (w.pay_plan !== a.pay_plan ? "Signed under an older pay plan" : "Signed an older version of the agreement") + "</b> on " : "Signed ") + esc(fmtDate(w.signed_at)) + '</p>' + (w.home_address ? '<p class="small" style="margin:0 0 6px">Home address: ' + esc(w.home_address) + "</p>" : "") +
@@ -681,7 +682,8 @@
       '<p class="small muted">Choose the "Logistics Provider Weekly Report" PDF from Lime. Everyone in it gets that week added to their Pay tab. Rent is worked out from each person\'s pay plan, their task count and active referrals. Uploading the same week again updates it; bonuses and manual rent changes are kept.</p>' +
       '<div class="toolbar" style="margin:0"><input type="file" id="limePdf" accept="application/pdf,.pdf" style="max-width:100%"><span class="small muted" id="upMsg"></span></div>' +
       '<div id="mapBox"></div><div class="error" id="upErr"></div></div>' +
-      '<div class="card"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Weekly payroll</h2><select id="weekSel" style="width:auto"></select></div><div id="payBox"><p class="muted">Loading…</p></div></div>';
+      '<div class="card"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Weekly payroll</h2><select id="weekSel" style="width:auto"></select></div><div id="payBox"><p class="muted">Loading…</p></div></div>' +
+      '<div class="card" id="bonusCard"><h2>Bonuses</h2><p class="muted small">Loading…</p></div>';
     var peopleReady = loadPeople();
     $("limePdf").onchange = async function () { var f = this.files[0]; if (!f) return; await peopleReady; handleUpload(f); };
     await peopleReady;
@@ -689,8 +691,9 @@
   }
   async function loadWeeks() {
     var r = await sb.from("payroll_weeks").select("*").order("week_start", { ascending: false });
-    var weeks = r.data || [];
+    var weeks = r.data || []; lastWeeks = weeks;
     drawTeamTasks(weeks);
+    drawBonuses(weeks);
     if (!weeks.length) { $("weekSel").innerHTML = ""; $("payBox").innerHTML = '<p class="muted">No weeks yet. Upload a Lime weekly report above.</p>'; return; }
     if (!payWeek || !weeks.some(function (w) { return w.week_start === payWeek; })) payWeek = weeks[0].week_start;
     $("weekSel").innerHTML = weeks.map(function (w) { return '<option value="' + w.week_start + '"' + (w.week_start === payWeek ? " selected" : "") + ">" + weekLabel(w.week_start, w.week_end) + "</option>"; }).join("");
@@ -837,22 +840,84 @@
     el = $("cutChart"); if (el && Math.abs(el.clientWidth - (+el.dataset.w || 0)) > 8) renderCutChart();
   });
 
+  // ---------- Bonuses (every bonus on record, plus a form to add one) ----------
+  var lastWeeks = [];
+  async function drawBonuses(weeks) {
+    var box = $("bonusCard"); if (!box) return;
+    weeks = weeks || lastWeeks;
+    if (!weeks.length) { box.innerHTML = '<h2>Bonuses</h2><p class="muted small">Upload a Lime weekly report first, then you can add bonuses to that week.</p>'; return; }
+    var r = await Promise.all([
+      sb.from("payroll_entries").select("week_start,lime_name,email,bonus,bonus_note,manual,tasks,adjustment").neq("bonus", 0).order("week_start", { ascending: false }),
+      sb.from("lime_names").select("lime_name,email")
+    ]);
+    if (!$("bonusCard")) return;
+    var list = r[0].data || [], names = (r[1].data || []).slice().sort(function (a, b) { return personName(a.email).localeCompare(personName(b.email)); });
+    var wk = {}; weeks.forEach(function (w) { wk[w.week_start] = w; });
+    var yr = String(new Date().getFullYear()), tot = 0, totYr = 0;
+    list.forEach(function (b) { tot += +b.bonus; if (wk[b.week_start] && wk[b.week_start].week_end.slice(0, 4) === yr) totYr += +b.bonus; });
+    var sg = function (n) { return (n < 0 ? "−" : "+") + money(Math.abs(n)); };
+    box.innerHTML = '<div class="toolbar" style="justify-content:space-between;margin:0 0 4px"><h2 style="margin:0">Bonuses</h2><span class="small muted">' + list.length + " on record · " + sg(totYr) + " this year</span></div>" +
+      '<p class="small muted">Bonuses are added on top of a person\'s pay for that week and show as "Bonus" on their Earnings tab. A negative amount takes money off (for example, a deduction). Uploading the same Lime week again keeps bonuses.</p>' +
+      '<div class="row" style="gap:10px">' +
+        '<div><label for="bnWeek">Week</label><select id="bnWeek">' + weeks.map(function (w) { return '<option value="' + w.week_start + '">' + weekLabel(w.week_start, w.week_end) + "</option>"; }).join("") + "</select></div>" +
+        '<div><label for="bnWho">Person</label><select id="bnWho"><option value="">Choose…</option>' + names.map(function (n) { return '<option value="' + esc(n.lime_name) + '">' + esc(personName(n.email)) + " (" + esc(n.lime_name) + ")</option>"; }).join("") + "</select></div></div>" +
+      '<div class="row" style="gap:10px"><div><label for="bnAmt">Amount ($)</label><input type="number" step="0.01" id="bnAmt" placeholder="e.g. 50"></div>' +
+        '<div><label for="bnNote">Reason (they will see this)</label><input type="text" id="bnNote" maxlength="120" placeholder="e.g. Weekend coverage"></div></div>' +
+      '<button class="btn" id="bnAdd" style="margin-top:12px">Add bonus</button><div class="error" id="bnErr"></div>' +
+      (list.length ? '<div class="tablewrap" style="margin-top:16px"><table><thead><tr><th>Week</th><th>Name</th><th class="num">Bonus</th><th>Reason</th><th></th></tr></thead><tbody>' +
+        list.map(function (b, i) { var w = wk[b.week_start];
+          return "<tr><td>" + esc(w ? weekLabel(w.week_start, w.week_end) : b.week_start) + "</td><td><b>" + esc(personName(b.email)) + '</b></td><td class="num">' + sg(+b.bonus) + '</td><td class="small">' + esc(b.bonus_note || "") + '</td><td><button class="btn ghost sm" data-bnrm="' + i + '">Remove</button></td></tr>'; }).join("") +
+        '</tbody><tfoot><tr><th colspan="2">Total</th><th class="num">' + sg(tot) + "</th><th></th><th></th></tr></tfoot></table></div>"
+        : '<p class="muted small" style="margin-top:12px">No bonuses yet.</p>');
+    if (payWeek) $("bnWeek").value = payWeek;
+    $("bnAdd").onclick = async function () {
+      var err = $("bnErr"); err.textContent = "";
+      var ws = $("bnWeek").value, lime = $("bnWho").value, amt = Math.round((+$("bnAmt").value || 0) * 100) / 100, note = $("bnNote").value.trim();
+      if (!lime) { err.textContent = "Choose who the bonus is for."; return; }
+      if (!amt) { err.textContent = "Enter an amount."; return; }
+      this.disabled = true;
+      var ex = await sb.from("payroll_entries").select("bonus,bonus_note").eq("week_start", ws).eq("lime_name", lime).maybeSingle();
+      var x;
+      if (ex.data) {
+        x = await sb.from("payroll_entries").update({ bonus: Math.round((+ex.data.bonus + amt) * 100) / 100, bonus_note: [ex.data.bonus_note, note].filter(Boolean).join(" · ") || null, updated_at: new Date().toISOString() }).eq("week_start", ws).eq("lime_name", lime);
+      } else {
+        var em = names.filter(function (n) { return n.lime_name === lime; })[0].email;
+        x = await sb.from("payroll_entries").insert({ week_start: ws, lime_name: lime, email: em, tasks: 0, gross: 0, fee_per_task: 0, fee_override: true, bonus: amt, bonus_note: note || null, manual: true });
+      }
+      this.disabled = false;
+      if (x.error) { err.textContent = "Could not save: " + x.error.message; return; }
+      drawBonuses(); drawTeamTasks(lastWeeks);
+      if (payWeek === ws && wk[ws]) drawWeek(wk[ws]);
+    };
+    box.querySelectorAll("[data-bnrm]").forEach(function (btn) { btn.onclick = async function () {
+      var b = list[+btn.dataset.bnrm];
+      if (!confirm("Remove the " + sg(+b.bonus) + " bonus for " + personName(b.email) + "? Their pay for that week goes down by that amount.")) return;
+      var x = b.manual && !b.tasks && !+b.adjustment
+        ? await sb.from("payroll_entries").delete().eq("week_start", b.week_start).eq("lime_name", b.lime_name)
+        : await sb.from("payroll_entries").update({ bonus: 0, bonus_note: null, updated_at: new Date().toISOString() }).eq("week_start", b.week_start).eq("lime_name", b.lime_name);
+      if (x.error) { alert("Could not remove: " + x.error.message); return; }
+      drawBonuses(); drawTeamTasks(lastWeeks);
+      if (payWeek === b.week_start && wk[b.week_start]) drawWeek(wk[b.week_start]);
+    }; });
+  }
+
   async function drawWeek(w) {
     var r = await sb.from("payroll_entries").select("*").eq("week_start", w.week_start);
     var rows = (r.data || []).sort(function (a, b) { return personName(a.email).localeCompare(personName(b.email)); });
-    var T = { tasks: 0, gross: 0, rent: 0, bonus: 0, pay: 0 };
-    rows.forEach(function (e) { T.tasks += e.tasks; T.gross += +e.gross; T.rent += +e.rent_total; T.bonus += +e.bonus; T.pay += +e.actual_pay; });
-    var h = '<p class="small muted">Uploaded ' + esc(fmtDateTime(w.uploaded_at)) + (w.source_file ? " from " + esc(w.source_file) : "") + ". Edit rent or bonus in a box and press Enter or click away; earnings update right away.</p>" +
-      '<div class="tablewrap"><table class="pay"><thead><tr><th>Name</th><th>Lime name</th><th class="num">Tasks</th><th class="num">Gross pay</th><th class="num">Rent / task</th><th class="num">Rent total</th><th class="num">Bonus</th><th class="num">Actual pay</th></tr></thead><tbody>' +
+    var T = { tasks: 0, gross: 0, rent: 0, bonus: 0, adj: 0, pay: 0 };
+    rows.forEach(function (e) { T.tasks += e.tasks; T.gross += +e.gross; T.rent += +e.rent_total; T.bonus += +e.bonus; T.adj += +(e.adjustment || 0); T.pay += +e.actual_pay; });
+    var h = '<p class="small muted">Uploaded ' + esc(fmtDateTime(w.uploaded_at)) + (w.source_file ? " from " + esc(w.source_file) : "") + ". Edit rent, bonus or adjustment in a box and press Enter or click away; earnings update right away. Adjustments are one-off corrections (for example, a past underpayment).</p>" +
+      '<div class="tablewrap"><table class="pay"><thead><tr><th>Name</th><th>Lime name</th><th class="num">Tasks</th><th class="num">Gross pay</th><th class="num">Rent / task</th><th class="num">Rent total</th><th class="num">Bonus</th><th class="num">Adjustment</th><th class="num">Actual pay</th></tr></thead><tbody>' +
       rows.map(function (e) {
         var why = e.fee_override ? "Set by hand" : (planLabel(e.plan) + (e.referrals ? " − " + e.referrals + " referral" + (e.referrals > 1 ? "s" : "") : ""));
-        return '<tr><td><b>' + esc(personName(e.email)) + '</b></td><td class="small muted">' + esc(e.lime_name) + '</td><td class="num">' + e.tasks + '</td><td class="num">' + money(e.gross) + "</td>" +
+        return '<tr><td><b>' + esc(personName(e.email)) + '</b>' + (e.manual ? ' <span class="badge">Added by hand</span>' : "") + '</td><td class="small muted">' + esc(e.lime_name) + '</td><td class="num">' + e.tasks + '</td><td class="num">' + money(e.gross) + "</td>" +
           '<td class="num"><input class="paycell" type="number" step="0.01" min="0" data-fee="' + esc(e.lime_name) + '" value="' + Number(e.fee_per_task).toFixed(2) + '"><div class="tiny">' + esc(why) +
           (e.fee_override ? ' · <button class="link tiny" data-auto="' + esc(e.lime_name) + '">use automatic</button>' : "") + "</div></td>" +
-          '<td class="num">' + money(e.rent_total) + '</td><td class="num"><input class="paycell" type="number" step="0.01" data-bonus="' + esc(e.lime_name) + '" value="' + Number(e.bonus).toFixed(2) + '"></td>' +
+          '<td class="num">' + money(e.rent_total) + '</td><td class="num"><input class="paycell" type="number" step="0.01" data-bonus="' + esc(e.lime_name) + '" value="' + Number(e.bonus).toFixed(2) + '">' + (e.bonus_note ? '<div class="tiny">' + esc(e.bonus_note) + "</div>" : "") + "</td>" +
+          '<td class="num"><input class="paycell" type="number" step="0.01" data-adj="' + esc(e.lime_name) + '" value="' + Number(e.adjustment || 0).toFixed(2) + '">' + (e.adjustment_note ? '<div class="tiny">' + esc(e.adjustment_note) + "</div>" : "") + "</td>" +
           '<td class="num"><b>' + money(e.actual_pay) + "</b></td></tr>";
       }).join("") +
-      '</tbody><tfoot><tr><th>Total (' + rows.length + ' people)</th><th></th><th class="num">' + T.tasks + '</th><th class="num">' + money(T.gross) + '</th><th></th><th class="num">' + money(T.rent) + '</th><th class="num">' + money(T.bonus) + '</th><th class="num">' + money(T.pay) + "</th></tr></tfoot></table></div>" +
+      '</tbody><tfoot><tr><th>Total (' + rows.length + ' people)</th><th></th><th class="num">' + T.tasks + '</th><th class="num">' + money(T.gross) + '</th><th></th><th class="num">' + money(T.rent) + '</th><th class="num">' + money(T.bonus) + '</th><th class="num">' + money(T.adj) + '</th><th class="num">' + money(T.pay) + "</th></tr></tfoot></table></div>" +
       '<p class="small" style="margin-top:12px"><b>VOS keeps (rent total): ' + money(T.rent) + "</b>" + (w.lime_fee != null ? ' · Lime report total: ' + (w.lime_tasks || 0) + " tasks, " + money(w.lime_fee) : "") + "</p>" +
       '<div class="toolbar" style="margin:12px 0 0"><button class="btn ghost sm" id="recalc">Recalculate rent</button><button class="btn ghost sm" id="csv">Download for Excel (CSV)</button><button class="btn danger sm" id="delWeek">Delete this week</button></div>';
     $("payBox").innerHTML = h;
@@ -860,10 +925,11 @@
       upd.updated_at = new Date().toISOString();
       var x = await sb.from("payroll_entries").update(upd).eq("week_start", w.week_start).eq("lime_name", lime);
       if (x.error) alert("Could not save: " + x.error.message);
-      drawWeek(w);
+      drawWeek(w); drawTeamTasks(lastWeeks);
     }
     $("payBox").querySelectorAll("[data-fee]").forEach(function (i) { i.onchange = function () { save(i.dataset.fee, { fee_per_task: Math.max(0, +i.value || 0), fee_override: true }); }; });
-    $("payBox").querySelectorAll("[data-bonus]").forEach(function (i) { i.onchange = function () { save(i.dataset.bonus, { bonus: +i.value || 0 }); }; });
+    $("payBox").querySelectorAll("[data-bonus]").forEach(function (i) { i.onchange = function () { save(i.dataset.bonus, { bonus: +i.value || 0 }).then(function () { drawBonuses(); }); }; });
+    $("payBox").querySelectorAll("[data-adj]").forEach(function (i) { i.onchange = function () { save(i.dataset.adj, { adjustment: +i.value || 0 }); }; });
     $("payBox").querySelectorAll("[data-auto]").forEach(function (b) { b.onclick = async function () {
       await sb.from("payroll_entries").update({ fee_override: false }).eq("week_start", w.week_start).eq("lime_name", b.dataset.auto);
       await sb.rpc("payroll_recalc", { p_start: w.week_start }); drawWeek(w);
@@ -878,9 +944,9 @@
     };
     $("csv").onclick = function () {
       var q = function (s) { s = String(s == null ? "" : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-      var lines = [["Name", "Lime name", "Tasks", "Gross Pay", "Rent", "Rent Total", "Bonus", "Actual Pay"]].concat(rows.map(function (e) {
-        return [personName(e.email), e.lime_name, e.tasks, Number(e.gross).toFixed(2), Number(e.fee_per_task).toFixed(2), Number(e.rent_total).toFixed(2), Number(e.bonus).toFixed(2), Number(e.actual_pay).toFixed(2)];
-      })).concat([["Total", "", T.tasks, T.gross.toFixed(2), "", T.rent.toFixed(2), T.bonus.toFixed(2), T.pay.toFixed(2)]]);
+      var lines = [["Name", "Lime name", "Tasks", "Gross Pay", "Rent", "Rent Total", "Bonus", "Adjustment", "Actual Pay"]].concat(rows.map(function (e) {
+        return [personName(e.email), e.lime_name, e.tasks, Number(e.gross).toFixed(2), Number(e.fee_per_task).toFixed(2), Number(e.rent_total).toFixed(2), Number(e.bonus).toFixed(2), Number(e.adjustment || 0).toFixed(2), Number(e.actual_pay).toFixed(2)];
+      })).concat([["Total", "", T.tasks, T.gross.toFixed(2), "", T.rent.toFixed(2), T.bonus.toFixed(2), T.adj.toFixed(2), T.pay.toFixed(2)]]);
       var blob = new Blob([lines.map(function (l) { return l.map(q).join(","); }).join("\n")], { type: "text/csv" });
       var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "VOS_payroll_" + w.week_start + "_to_" + w.week_end + ".csv"; a.click();
     };

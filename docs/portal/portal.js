@@ -132,14 +132,14 @@
     var w = await sb.from("waiver_signatures").select("id,signed_at,pdf_path,waiver_version,pay_plan,pdf_encrypted").eq("user_id", me.user_id).order("signed_at", { ascending: false }).limit(1);
     waiver = (w.data && w.data[0]) || null;
     var cons = consents = await VOS_NOTICES.missing(sb, me.user_id);
-    if (cons.missing.length) { showConsents(cons.missing); return; }
-    if (!waiver) { showNeedWaiver(false); return; }
-    if (waiver.pay_plan !== me.pay_plan) { showNeedWaiver(true); return; }
-    if (waiver.waiver_version !== VOS.AGREEMENT_VERSION) { showNeedWaiver("version"); return; }
+    if (cons.missing.length && !isAdmin) { showConsents(cons.missing); return; }
+    if (!waiver && !isAdmin) { showNeedWaiver(false); return; }
+    if (waiver && !isAdmin && waiver.pay_plan !== me.pay_plan) { showNeedWaiver(true); return; }
+    if (waiver && !isAdmin && waiver.waiver_version !== VOS.AGREEMENT_VERSION) { showNeedWaiver("version"); return; }
     var t = await sb.from("w9_forms").select("signed_at,tin_type,tin_last4,pdf_path,form_rev,encrypted").eq("user_id", me.user_id).maybeSingle();
     w9 = t.data || null;
-    if (!w9) { showNeedW9(false); return; }
-    if (w9.form_rev !== VOS.W9_REV) { showNeedW9(true); return; }
+    if (!w9 && !isAdmin) { showNeedW9(false); return; }
+    if (w9 && !isAdmin && w9.form_rev !== VOS.W9_REV) { showNeedW9(true); return; }
     showDashboard();
   }
 
@@ -303,16 +303,16 @@
       '<div class="notice" id="shareOk"></div>' +
       '<p class="small muted" style="margin-top:16px">Referral discount: once you\'ve completed 200 tasks, each person you refer who completes their first 200 tasks lowers your VOS fee by $0.05 per task for 3 months. See section 3 of your agreement.</p></div></section>' +
       '<section class="pane" data-pane="account">' + profileCard() +
-      '<div class="card"><h2>My signed agreement</h2><p class="small muted">Signed ' + esc(new Date(waiver.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + ".</p>" +
-      (waiver.pdf_encrypted ? '<p class="small">🔒 This copy is stored encrypted because it shows your full ID number. Ask VOS if you need a copy.</p>' : '<button class="btn ghost" id="dlWaiver">Download my signed copy (PDF)</button>') + '<div class="error" id="dlErr"></div></div>' +
+      (waiver ? '<div class="card"><h2>My signed agreement</h2><p class="small muted">Signed ' + esc(new Date(waiver.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + ".</p>" +
+      (waiver.pdf_encrypted ? '<p class="small">🔒 This copy is stored encrypted because it shows your full ID number. Ask VOS if you need a copy.</p>' : '<button class="btn ghost" id="dlWaiver">Download my signed copy (PDF)</button>') + '<div class="error" id="dlErr"></div></div>' : "") +
       '<div class="card" id="idCard"><h2>My ID</h2><p class="muted small">Loading…</p></div>' +
-      '<div class="card"><h2>My W-9</h2><p class="small muted">Signed ' + esc(new Date(w9.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + " · " + (w9.tin_type === "ein" ? "EIN" : "SSN") + " ending in " + esc(w9.tin_last4) + ".</p>" +
+      (w9 ? '<div class="card"><h2>My W-9</h2><p class="small muted">Signed ' + esc(new Date(w9.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + " · " + (w9.tin_type === "ein" ? "EIN" : "SSN") + " ending in " + esc(w9.tin_last4) + ".</p>" +
       (w9.encrypted ? '<p class="small">🔒 Your W-9 is stored encrypted, so it can\'t be downloaded again here. You downloaded a copy when you signed; if you need another, ask VOS.</p><div class="toolbar" style="margin:0"><a class="btn ghost" href="../w9/">Update my W-9</a></div>'
-        : '<div class="toolbar" style="margin:0"><button class="btn ghost" id="dlW9">Download my W-9 (PDF)</button><a class="btn ghost" href="../w9/">Update my W-9</a></div>') + '<div class="error" id="w9Err"></div></div>' +
-      '<div class="card"><h2>Privacy and electronic signing</h2><p class="small muted">You agreed to sign and receive documents electronically on ' + esc(fmtDay(consents.esign.accepted_at)) +
+        : '<div class="toolbar" style="margin:0"><button class="btn ghost" id="dlW9">Download my W-9 (PDF)</button><a class="btn ghost" href="../w9/">Update my W-9</a></div>') + '<div class="error" id="w9Err"></div></div>' : "") +
+      (consents.esign && consents.privacy ? '<div class="card"><h2>Privacy and electronic signing</h2><p class="small muted">You agreed to sign and receive documents electronically on ' + esc(fmtDay(consents.esign.accepted_at)) +
       " and reviewed the privacy notice on " + esc(fmtDay(consents.privacy.accepted_at)) + ".</p>" +
       '<p class="small">You can ask VOS for a free paper copy of any document, or withdraw your consent to electronic signing, by contacting your VOS lead.</p>' +
-      '<a class="btn ghost" href="../privacy/" target="_blank" rel="noopener">Read the privacy notice</a></div></section>';
+      '<a class="btn ghost" href="../privacy/" target="_blank" rel="noopener">Read the privacy notice</a></div>' : "") + '</section>';
   function fmtDay(t) { return new Date(t).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); }
     function showPane(name) {
       if (name === "earnings") loadEarnings();
@@ -366,15 +366,21 @@
     var rows = r.data || [];
     if (!rows.length) { box.innerHTML = '<div class="card"><h2>Earnings</h2><p class="muted">Your weekly earnings show up here after VOS adds each week\'s report from Lime. Pay for each week goes out by the following Wednesday.</p></div>'; return; }
     var money = function (n) { return "$" + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ","); };
+    var sgn = function (n) { return (n < 0 ? "−" : "+") + money(Math.abs(n)); };
+    var anyB = rows.some(function (x) { return Number(x.bonus || 0) !== 0; }), anyA = rows.some(function (x) { return Number(x.adjustment || 0) !== 0; });
+    var totB = rows.filter(function (x) { return x.week_end.slice(0, 4) === String(new Date().getFullYear()); }).reduce(function (a, x) { return a + Number(x.bonus || 0); }, 0);
     var now = new Date(), ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0"), y = String(now.getFullYear());
     var sum = function (f) { return rows.filter(f).reduce(function (a, x) { return a + Number(x.actual_pay); }, 0); };
     var lbl = function (a, b) { var x = parseDate(a), z = parseDate(b); return MON[x.getMonth()] + " " + x.getDate() + " – " + (z.getMonth() !== x.getMonth() ? MON[z.getMonth()] + " " : "") + z.getDate(); };
     box.innerHTML = '<div class="stats">' +
       '<div class="stat"><div class="k">Latest week</div><div class="v">' + money(rows[0].actual_pay) + '</div><div class="s">' + lbl(rows[0].week_start, rows[0].week_end) + " · " + rows[0].tasks + " tasks</div></div>" +
       '<div class="stat"><div class="k">This month</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 7) === ym; })) + "</div></div>" +
-      '<div class="stat"><div class="k">This year</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 4) === y; })) + "</div></div></div>" +
-      '<div class="card"><h2>Weekly earnings</h2><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th><th class="num">Pay</th></tr></thead><tbody>' +
-      rows.map(function (x) { return "<tr><td>" + lbl(x.week_start, x.week_end) + ", " + x.week_end.slice(0, 4) + '</td><td class="num">' + x.tasks + '</td><td class="num"><b>' + money(x.actual_pay) + "</b></td></tr>"; }).join("") +
+      '<div class="stat"><div class="k">This year</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 4) === y; })) + "</div>" + (totB ? '<div class="s">includes ' + sgn(totB) + " bonus</div>" : "") + "</div></div>" +
+      '<div class="card"><h2>Weekly earnings</h2><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th>' + (anyB ? '<th class="num">Bonus</th>' : "") + (anyA ? '<th class="num">Adjustment</th>' : "") + '<th class="num">Pay</th></tr></thead><tbody>' +
+      rows.map(function (x) { var b = Number(x.bonus || 0), a = Number(x.adjustment || 0);
+        return "<tr><td>" + lbl(x.week_start, x.week_end) + ", " + x.week_end.slice(0, 4) + (x.notes ? '<div class="small muted">' + esc(x.notes) + "</div>" : "") + '</td><td class="num">' + x.tasks + "</td>" +
+          (anyB ? '<td class="num">' + (b ? sgn(b) : "—") + "</td>" : "") + (anyA ? '<td class="num">' + (a ? sgn(a) : "—") + "</td>" : "") +
+          '<td class="num"><b>' + money(x.actual_pay) + "</b></td></tr>"; }).join("") +
       '</tbody></table></div></div>';
   }
 
