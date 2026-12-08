@@ -385,8 +385,8 @@
     var L = (lb.data || []).filter(function (x) { return Number(x.remaining) > 0; });
     if (!L.length || !$("limeBox")) return;
     var tot = L.reduce(function (t, x) { return t + Number(x.remaining); }, 0);
-    $("limeBox").innerHTML = '<div class="card"><h2>Lime bonus not paid out</h2><p class="small muted">Bonus Lime paid on your account that wasn\'t given out to associates or used for marketing. This is listed separately and is not part of your weekly pay above.</p>' +
-      '<div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Lime bonus</th><th class="num">Given to associates</th><th class="num">Marketing</th><th class="num">Not paid out</th></tr></thead><tbody>' +
+    $("limeBox").innerHTML = '<div class="card"><h2>My bonus</h2><p class="small muted">Your share of the bonus Lime paid on your account, after bonuses given to associates and marketing. Listed separately from your weekly pay above.</p>' +
+      '<div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Lime bonus</th><th class="num">Given to associates</th><th class="num">Marketing</th><th class="num">My bonus</th></tr></thead><tbody>' +
       L.map(function (x) { return "<tr><td>" + lbl(x.week_start, x.week_end) + ", " + x.week_end.slice(0, 4) + '</td><td class="num">' + money(x.lime_bonus) + '</td><td class="num">' + money(x.paid_out) + '</td><td class="num">' + money(x.marketing) + '</td><td class="num"><b>' + money(x.remaining) + "</b></td></tr>"; }).join("") +
       '</tbody><tfoot><tr><th>Total</th><th></th><th></th><th></th><th class="num">' + money(tot) + "</th></tr></tfoot></table></div></div>";
   }

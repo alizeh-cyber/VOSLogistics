@@ -928,7 +928,7 @@
           lb.map(function (e) { return '<tr><td><b>Lime bonus</b> <span class="badge">Paid to VOS</span></td><td>' + esc(personName(e.email)) + "\'s account</td>" +
             '<td class="num"><b>' + money(e.lime_bonus) + '</b></td><td class="num">' + (+e.bonus ? '<span class="tiny">' + money(e.bonus) + " given as bonus</span>" : '<button class="linkbtn" data-alloc="' + esc(e.lime_name) + '" data-amt="' + e.lime_bonus + '">Give to ' + esc(personName(e.email).split(" ")[0]) + "</button>") + "</td></tr>" +
             (function () { var paid = rows.reduce(function (t, x) { return t + Math.max(0, +x.bonus); }, 0), mk = rows.reduce(function (t, x) { return t + +(x.marketing_fee || 0); }, 0), left = Math.max(0, +e.lime_bonus - paid - mk);
-              return '<tr><td class="tiny" colspan="2">Minus bonuses given out (' + money(paid) + ") and marketing (" + money(mk) + ")" + "</td><td class=\"num\"><b>" + money(left) + '</b></td><td class="tiny num">not paid out · shows separately in ' + esc(personName(e.email).split(" ")[0]) + "\'s portal</td></tr>"; })(); }).join("") +
+              return '<tr><td class="tiny" colspan="2">Minus bonuses given out (' + money(paid) + ") and marketing (" + money(mk) + ")" + "</td><td class=\"num\"><b>" + money(left) + '</b></td><td class="tiny num">' + esc(personName(e.email).split(" ")[0]) + "\'s bonus · shows separately in their portal</td></tr>"; })(); }).join("") +
           mf.map(function (e) { return '<tr><td><b>Marketing fee</b></td><td>' + esc(personName(e.email)) + '</td><td class="num"><b>' + money(e.marketing_fee) + '</b></td><td></td></tr>'; }).join("") +
           "</tbody></table></div>";
       })() +
@@ -1086,8 +1086,8 @@
       };
       var upd = function () {
         var r = read(), left = Math.round((total - r.given - r.mkT) * 100) / 100;
-        m.querySelector("#baSum").innerHTML = '<div><span>Lime bonus</span><b>' + money(total) + '</b></div><div><span>To associates</span><b>' + money(r.given) + '</b></div><div><span>Marketing</span><b>' + money(r.mkT) + '</b></div><div class="' + (left < 0 ? "neg" : "") + '"><span>Not paid out</span><b>' + (left < 0 ? "−" : "") + money(Math.abs(left)) + "</b></div>" +
-          '<p class="tiny" style="grid-column:1/-1;margin:4px 0 0">' + (left < 0 ? "That's more than the Lime bonus. Lower an amount." : "What's not paid out stays with VOS and shows as a separate line in " + esc(first(owners[0].limeName)) + "'s portal (not part of their pay).") + "</p>";
+        m.querySelector("#baSum").innerHTML = '<div><span>Lime bonus</span><b>' + money(total) + '</b></div><div><span>To associates</span><b>' + money(r.given) + '</b></div><div><span>Marketing</span><b>' + money(r.mkT) + '</b></div><div class="' + (left < 0 ? "neg" : "") + '"><span>' + esc(first(owners[0].limeName)) + "'s bonus</span><b>" + (left < 0 ? "−" : "") + money(Math.abs(left)) + "</b></div>" +
+          '<p class="tiny" style="grid-column:1/-1;margin:4px 0 0">' + (left < 0 ? "That's more than the Lime bonus. Lower an amount." : "The rest is " + esc(first(owners[0].limeName)) + "'s bonus. It shows in their portal as \"My bonus\", separate from their weekly pay.") + "</p>";
         return left;
       };
       m.querySelectorAll("[data-bamk]").forEach(function (i) { i.oninput = upd; });
