@@ -988,7 +988,7 @@
     var known = await sb.from("lime_names").select("*");
     var map = {}; (known.data || []).forEach(function (k) { map[k.lime_name] = k.email; });
     var unknown = rep.rows.filter(function (x) { return !map[x.limeName]; });
-    if (!unknown.length) return doImport(rep, file.name, file);
+    if (!unknown.length) return importWithBonus(rep, file.name, file);
     function guess(n) {
       var first = n.toLowerCase().split(" ")[0];
       var m = (data.people || []).filter(function (p) { var f = p.full_name.toLowerCase().split(" ")[0]; return f === first || (first.length >= 3 && (f.indexOf(first) === 0 || first.indexOf(f) === 0)); });
@@ -1031,13 +1031,94 @@
       if (x.error) { err.textContent = "Could not save: " + x.error.message; return; }
       if ($("mapBox")) $("mapBox").innerHTML = "";
       if (adds.length) { await loadAll(); await loadPeople(); }
-      doImport(rep, file.name, file);
+      importWithBonus(rep, file.name, file);
     };
   }
-  async function doImport(rep, fileName, file) {
+  // A report with a Lime bonus can't be added until the admin decides how the bonus is split (required step).
+  async function importWithBonus(rep, fileName, file) {
+    var owners = rep.rows.filter(function (x) { return x.limeBonus > 0; });
+    if (!owners.length) return doImport(rep, fileName, file);
+    var total = Math.round(owners.reduce(function (t, x) { return t + x.limeBonus; }, 0) * 100) / 100;
+    // Re-uploading a week whose bonus was already split: keep what's there.
+    var ex = await sb.from("payroll_entries").select("lime_bonus").eq("week_start", rep.weekStart).gt("lime_bonus", 0);
+    var prev = (ex.data || []).reduce(function (t, x) { return t + +x.lime_bonus; }, 0);
+    if (Math.abs(prev - total) < 0.005) return doImport(rep, fileName, file, null, " This week's Lime bonus was already allocated; you can change it under Bonuses.");
+    var plan = await askBonusPlan(rep, owners, total);
+    if (!plan) { if ($("upMsg")) $("upMsg").textContent = "Upload cancelled. Nothing was saved."; if ($("limePdf")) $("limePdf").value = ""; return; }
+    return doImport(rep, fileName, file, plan);
+  }
+  async function askBonusPlan(rep, owners, total) {
+    var ln = await sb.from("lime_names").select("lime_name,email");
+    var names = (ln.data || []).slice().sort(function (a, b) { return personName(a.email).localeCompare(personName(b.email)); });
+    var emailOf = {}; names.forEach(function (n) { emailOf[n.lime_name] = n.email; });
+    var inWeek = {}; rep.rows.forEach(function (x) { inWeek[x.limeName] = 1; });
+    var opts = '<option value="">Choose a person…</option>' + names.map(function (n) { return '<option value="' + esc(n.lime_name) + '">' + esc(personName(n.email)) + (inWeek[n.lime_name] ? "" : " (not in this report)") + "</option>"; }).join("");
+    var first = function (lime) { return personName(emailOf[lime] || lime).split(" ")[0]; };
+    return new Promise(function (resolve) {
+      var m = modal('<h2>Allocate this week\'s Lime bonus</h2>' +
+        '<p class="small">Week ' + esc(weekLabel(rep.weekStart, rep.weekEnd)) + ". Lime paid " + owners.map(function (o) { return "<b>" + money(o.limeBonus) + "</b> on " + esc(personName(emailOf[o.limeName] || o.limeName)) + "'s account"; }).join(" and ") +
+        ". The bonus goes to VOS. Decide how much goes to associates before this week is added.</p>" +
+        '<h3 class="sep-h" style="margin-top:14px">Give to associates</h3><div id="baLines"></div>' +
+        '<button type="button" class="linkbtn" id="baMore" style="margin-top:6px">+ Add another person</button>' +
+        owners.map(function (o) { return '<h3 class="sep-h">Marketing fee</h3><div class="hrow" style="gap:8px;align-items:center"><input type="number" step="0.01" min="0" data-bamk="' + esc(o.limeName) + '" placeholder="$ 0.00" style="max-width:140px"><span class="tiny">Recorded separately; not part of anyone\'s pay.</span></div>'; }).join("") +
+        '<div class="ba-sum" id="baSum"></div><div class="error" id="baErr"></div>' +
+        '<div class="toolbar" style="margin:14px 0 0;justify-content:flex-end"><button type="button" class="btn ghost" id="baCancel">Cancel upload</button><button type="button" class="btn" id="baGo">Save and add the week</button></div>');
+      var lines = m.querySelector("#baLines");
+      var addLine = function () {
+        var d = document.createElement("div"); d.className = "ba-line";
+        d.innerHTML = '<select class="baWho">' + opts + '</select><input type="number" step="0.01" min="0" class="baAmt" placeholder="$ amount"><input type="text" class="baNote" maxlength="120" placeholder="Reason they\'ll see" value="Bonus"><button type="button" class="linkbtn baX" aria-label="Remove line">✕</button>';
+        d.querySelector(".baX").onclick = function () { d.remove(); upd(); };
+        d.querySelectorAll("input,select").forEach(function (i) { i.oninput = upd; i.onchange = upd; });
+        lines.appendChild(d);
+      };
+      var read = function () {
+        var L = [], bad = "";
+        lines.querySelectorAll(".ba-line").forEach(function (d) {
+          var who = d.querySelector(".baWho").value, amt = Math.round((+d.querySelector(".baAmt").value || 0) * 100) / 100, note = d.querySelector(".baNote").value.trim();
+          if (!who && !amt) return;
+          if (!who) bad = "Choose who each amount is for."; else if (!(amt > 0)) bad = "Enter an amount for " + first(who) + ".";
+          else L.push({ lime: who, email: emailOf[who], amt: amt, note: note || "Bonus" });
+        });
+        var mk = {}, mkT = 0;
+        m.querySelectorAll("[data-bamk]").forEach(function (i) { var v = Math.round((+i.value || 0) * 100) / 100; if (v < 0) bad = "Marketing fee can't be negative."; if (v) { mk[i.dataset.bamk] = v; mkT += v; } });
+        var given = L.reduce(function (t, x) { return t + x.amt; }, 0);
+        return { lines: L, mk: mk, given: Math.round(given * 100) / 100, mkT: Math.round(mkT * 100) / 100, bad: bad };
+      };
+      var upd = function () {
+        var r = read(), left = Math.round((total - r.given - r.mkT) * 100) / 100;
+        m.querySelector("#baSum").innerHTML = '<div><span>Lime bonus</span><b>' + money(total) + '</b></div><div><span>To associates</span><b>' + money(r.given) + '</b></div><div><span>Marketing</span><b>' + money(r.mkT) + '</b></div><div class="' + (left < 0 ? "neg" : "") + '"><span>Not paid out</span><b>' + (left < 0 ? "−" : "") + money(Math.abs(left)) + "</b></div>" +
+          '<p class="tiny" style="grid-column:1/-1;margin:4px 0 0">' + (left < 0 ? "That's more than the Lime bonus. Lower an amount." : "What's not paid out stays with VOS and shows as a separate line in " + esc(first(owners[0].limeName)) + "'s portal (not part of their pay).") + "</p>";
+        return left;
+      };
+      m.querySelectorAll("[data-bamk]").forEach(function (i) { i.oninput = upd; });
+      addLine(); upd();
+      m.querySelector("#baMore").onclick = function () { addLine(); upd(); };
+      m.querySelector("#baCancel").onclick = function () { m.remove(); resolve(null); };
+      m.querySelector("#baGo").onclick = function () {
+        var r = read(), left = upd(), err = m.querySelector("#baErr");
+        if (r.bad) { err.textContent = r.bad; return; }
+        if (left < -0.004) { err.textContent = "The amounts add up to more than the Lime bonus (" + money(total) + ")."; return; }
+        if (!r.lines.length && !confirm("Give none of the " + money(total) + " Lime bonus to associates this week?")) return;
+        m.remove(); resolve(r);
+      };
+    });
+  }
+  async function doImport(rep, fileName, file, plan, extraMsg) {
     var err = $("upErr");
     var r = await sb.rpc("payroll_import", { p_start: rep.weekStart, p_end: rep.weekEnd, p_rows: rep.rows, p_file: fileName, p_lime_tasks: rep.totalTasks, p_lime_fee: rep.totalFee });
     if (r.error) { if ($("upErr")) $("upErr").textContent = "Could not add the week: " + r.error.message; else alert("Could not add the week: " + r.error.message); return; }
+    var planErr = [];
+    if (plan) {
+      for (var i = 0; i < plan.lines.length; i++) {
+        var L = plan.lines[i], b = await addBonus(rep.weekStart, L.lime, L.email, L.amt, L.note);
+        if (b.error) planErr.push(personName(L.email) + ": " + b.error.message);
+      }
+      for (var k in plan.mk) {
+        var mu = await sb.from("payroll_entries").update({ marketing_fee: plan.mk[k], updated_at: new Date().toISOString() }).eq("week_start", rep.weekStart).eq("lime_name", k);
+        if (mu.error) planErr.push("Marketing fee: " + mu.error.message);
+      }
+      extraMsg = planErr.length ? " Some bonus lines didn't save (" + planErr.join("; ") + "). Add them under Bonuses." : " Lime bonus allocated: " + money(plan.given) + " to associates" + (plan.mkT ? ", " + money(plan.mkT) + " marketing" : "") + ".";
+    }
     // Keep a copy of the Lime report PDF with the week (admins only).
     var stored = false;
     if (file) {
@@ -1046,7 +1127,7 @@
       if (!up.error) { var pw = await sb.from("payroll_weeks").update({ pdf_path: path }).eq("week_start", rep.weekStart); stored = !pw.error; }
     }
     if (!$("upMsg")) return; // you switched tabs while it was saving; the week is saved
-    $("upMsg").textContent = "Added: week " + weekLabel(rep.weekStart, rep.weekEnd) + " for " + r.data.length + " people. Their Earnings tabs are updated." + (stored ? " The PDF is saved with this week." : " (The PDF copy couldn't be saved. Try uploading it again.)");
+    $("upMsg").textContent = "Added: week " + weekLabel(rep.weekStart, rep.weekEnd) + " for " + r.data.length + " people. Their Earnings tabs are updated." + (stored ? " The PDF is saved with this week." : " (The PDF copy couldn't be saved. Try uploading it again.)") + (extraMsg || "");
     $("limePdf").value = ""; payWeek = rep.weekStart; loadWeeks();
   }
 

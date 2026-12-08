@@ -489,3 +489,12 @@ input.paycell:focus { border-color:var(--accent); background:#fff; }
 .sep-h { font-size:14px; margin:18px 0 6px; }
 table.sep td { padding:8px 10px; border-top:1px solid var(--line); }
 table.sep tr:first-child td { border-top:0; }
+
+.vbox.wide, .vbox:has(#baLines) { max-width:640px; }
+.ba-line { display:grid; grid-template-columns:1.4fr .8fr 1.4fr auto; gap:8px; align-items:center; margin-top:8px; }
+.ba-line .baX { font-size:16px; text-decoration:none; color:var(--muted); }
+.ba-sum { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:16px; padding:12px; background:var(--soft); border:1px solid var(--line); border-radius:10px; }
+.ba-sum span { display:block; font-size:12px; color:var(--muted); font-weight:600; }
+.ba-sum b { font-size:17px; font-variant-numeric:tabular-nums; }
+.ba-sum .neg b { color:var(--err); }
+@media (max-width:560px) { .ba-line { grid-template-columns:1fr 1fr; } .ba-line .baNote { grid-column:1; } .ba-sum { grid-template-columns:1fr 1fr; } }
