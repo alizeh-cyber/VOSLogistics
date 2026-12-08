@@ -434,7 +434,7 @@
     var r = await Promise.all([
       sb.from("shift_signups").select("user_id,slot_id").gte("slot_id", today),
       sb.from("payroll_entries").select("email,tasks,week_start,actual_pay"),
-      sb.from("payroll_weeks").select("week_start,week_end").order("week_start", { ascending: false }).limit(1)
+      sb.from("payroll_weeks").select("week_start,week_end").order("week_start", { ascending: false })
     ]);
     var up = {}, tasks = {}, lastWeek = {}, pay = {};
     (r[0].data || []).forEach(function (x) { up[x.user_id] = (up[x.user_id] || 0) + 1; });
@@ -443,7 +443,8 @@
       if (!lastWeek[x.email] || x.week_start > lastWeek[x.email]) lastWeek[x.email] = x.week_start;
       (pay[x.email] = pay[x.email] || []).push(x);
     });
-    rosterAct = { up: up, tasks: tasks, lastWeek: lastWeek, pay: pay, latest: (r[2].data || [])[0] || null };
+    var ends = {}; (r[2].data || []).forEach(function (w) { ends[w.week_start] = w.week_end; });
+    rosterAct = { up: up, tasks: tasks, lastWeek: lastWeek, pay: pay, ends: ends, latest: (r[2].data || [])[0] || null };
     if (tab === "roster" && $("rtable")) rosterTable();
   }
   function earningsFor(a, login) {
@@ -453,11 +454,13 @@
     emails.forEach(function (e) { if (e && !seen[e]) { seen[e] = 1; rows = rows.concat(rosterAct.pay[e] || []); } });
     var today = austinDay(new Date()), ym = today.slice(0, 7), y = today.slice(0, 4), L = rosterAct.latest;
     var sum = function (f) { return rows.filter(f).reduce(function (t, x) { return t + Number(x.actual_pay); }, 0); };
+    // A week counts toward the month/year it ends in (it's paid the following Wednesday).
+    var end = function (x) { return rosterAct.ends[x.week_start] || x.week_start; };
     var lw = L ? rows.filter(function (x) { return x.week_start === L.week_start; }) : [];
     return {
       latest: L, week: lw.reduce(function (t, x) { return t + Number(x.actual_pay); }, 0), weekTasks: lw.reduce(function (t, x) { return t + x.tasks; }, 0),
-      month: sum(function (x) { return x.week_start.slice(0, 7) === ym; }), monthName: ["January","February","March","April","May","June","July","August","September","October","November","December"][+ym.slice(5, 7) - 1],
-      ytd: sum(function (x) { return x.week_start.slice(0, 4) === y; }), year: y
+      month: sum(function (x) { return end(x).slice(0, 7) === ym; }), monthName: ["January","February","March","April","May","June","July","August","September","October","November","December"][+ym.slice(5, 7) - 1],
+      ytd: sum(function (x) { return end(x).slice(0, 4) === y; }), year: y
     };
   }
   function rosterState(a) {
