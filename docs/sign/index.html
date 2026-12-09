@@ -7,10 +7,10 @@
 <meta name="robots" content="noindex">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="../assets/config.js?v=20261209d"></script>
-<script src="../assets/vault.js?v=20261209d"></script>
-<script src="../assets/notices.js?v=20261209d"></script>
-<script src="../assets/id-upload.js?v=20261209d"></script>
+<script src="../assets/config.js?v=20261209e"></script>
+<script src="../assets/vault.js?v=20261209e"></script>
+<script src="../assets/notices.js?v=20261209e"></script>
+<script src="../assets/id-upload.js?v=20261209e"></script>
 <style>
   .idup { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .idbox { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:120px; border:1.5px dashed #9DB38A; border-radius:8px; background:#FCFDFB; cursor:pointer; text-align:center; padding:10px; font-weight:600; font-size:14px; margin:0; color:var(--dark); position:relative; overflow:hidden; }
@@ -247,7 +247,7 @@ const partHtml = x => x && x.fields ? fieldsHtml : para(x);
 const ICA_PAY = ICA[2];
 const ICA_PAY_INTRO = ICA_PAY.p.slice();
 const ICA_PAY_AFTER = ICA_PAY.after.slice();
-const REFERRAL = "Referral discount. Once Contractor has completed at least 200 Tasks, Contractor can earn a referral discount. When someone Contractor referred joins VOS and completes their first 200 Tasks, the VOS service fee on Contractor's Tasks drops by $0.05 per Task for 3 months. Each qualifying referral earns its own $0.05 discount for its own 3 months, and discounts from more than one referral add together. The discount applies to Contractor's pay plan as written above, and the service fee never goes below $0.00.";
+const REFERRAL = d => "Referral discount. Once Contractor has completed at least 200 Tasks, Contractor can earn a referral discount. When someone Contractor referred joins VOS and completes their first 200 Tasks, the VOS service fee on Contractor's Tasks drops by " + money(d) + " per Task for 3 months. Each qualifying referral earns its own " + money(d) + " discount for its own 3 months, and discounts from more than one referral add together. The discount applies to Contractor's pay plan as written above, and the service fee never goes below $0.00.";
 const money = f => "$" + Number(f).toFixed(2);
 function applyPayPlan(plan) {
   if (plan.kind === "flat") {
@@ -257,7 +257,7 @@ function applyPayPlan(plan) {
     ICA_PAY.p = ICA_PAY_INTRO.slice();
     ICA_PAY.table = [["Tasks completed in the week", "VOS service fee per Task"]].concat(plan.tiers.map(t => [t.label, money(t.fee)]));
   }
-  ICA_PAY.after = [REFERRAL].concat(ICA_PAY_AFTER);
+  ICA_PAY.after = [REFERRAL(plan.referral_discount != null ? plan.referral_discount : 0.05)].concat(ICA_PAY_AFTER);
 }
 function renderDocs() {
 document.getElementById("waiverText").innerHTML = DOCS.map(d =>
@@ -399,7 +399,7 @@ supa.auth.getSession().then(async ({ data }) => {
     gate("<b>Your account isn't approved yet.</b><br>Once VOS approves your account, you can sign your agreement here." + gateBtn);
     return;
   }
-  const { data: plan } = await supa.from("pay_plans").select("kind,tiers").eq("code", a.pay_plan).maybeSingle();
+  const { data: plan } = await supa.from("pay_plans").select("kind,tiers,referral_discount").eq("code", a.pay_plan).maybeSingle();
   if (!plan) { gate("<b>Your pay details aren't set up yet.</b><br>Please contact your VOS lead." + gateBtn); return; }
   try { await window.VosVault.publicKey(supa); }
   catch (e) { gate("<b>Secure storage is being set up.</b><br>VOS is finishing the encrypted storage for ID numbers. Please try again a little later, or text your lead." + gateBtn); return; }

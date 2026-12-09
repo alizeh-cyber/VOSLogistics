@@ -110,7 +110,7 @@
       roster: ["Associates", "Approve new accounts, set pay plans and manage access."],
       team: ["Team list", "People you've added. When they sign up, they get the pay plan listed here."],
       payroll: ["Payroll", "Upload Lime's weekly report. Everyone who worked sees it in their Pay tab."],
-      referrals: ["Referrals", "$0.05 off per task for 3 months once both people reach 200 tasks."],
+      referrals: ["Referrals", "$0.05 off per task ($0.10 on the $0.80 and $1.00 scales) for 3 months once both people reach 200 tasks."],
       schedule: ["Schedule", "Who's signed up for each shift, week by week."],
       waivers: ["Waivers", "Every signed contractor agreement and waiver."],
       settings: ["Shift settings", "Daily shift times, spots per shift and sign-up rules."],
@@ -1182,7 +1182,7 @@
   // ---------- Referrals ----------
   async function drawReferrals() {
     var v = $("view");
-    v.innerHTML = '<div class="card"><h2>Add a referral</h2><p class="small muted">Add it as soon as someone is referred. The discount starts automatically the Monday after <b>both</b> the referrer and the referred person have reached <b>200 tasks</b> (counted from the Lime reports you upload), then lasts 3 months: $0.05 off per task for the referrer. Referrals add up.</p>' +
+    v.innerHTML = '<div class="card"><h2>Add a referral</h2><p class="small muted">Add it as soon as someone is referred. The discount starts automatically the Monday after <b>both</b> the referrer and the referred person have reached <b>200 tasks</b> (counted from the Lime reports you upload), then lasts 3 months: $0.05 off per task for the referrer ($0.10 if they\'re on the $0.80 or $1.00 scale). Referrals add up.</p>' +
       '<form id="refForm" novalidate><div class="row"><div><label for="refBy">Who referred</label><select id="refBy"></select></div>' +
       '<div><label for="refWho">Who they referred</label><select id="refWho"></select></div></div>' +
       '<p class="small muted" style="margin:8px 0 0">New person not in the list yet? Add them in <b>Team list</b> first.</p>' +

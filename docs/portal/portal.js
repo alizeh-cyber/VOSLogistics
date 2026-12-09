@@ -284,6 +284,9 @@
     base = startMon > thisMon ? startMon : thisMon;
     if (startMon > thisMon) day = 0;
 
+    if (me.pay_plan) sb.from("pay_plans").select("referral_discount").eq("code", me.pay_plan).maybeSingle().then(function (x) {
+      if (x.data && x.data.referral_discount != null && $("refDisc")) $("refDisc").textContent = "$" + Number(x.data.referral_discount).toFixed(2);
+    });
     var TABS = [["schedule", "Battery Schedule", "Battery"], ["mine", "My shifts", "Shifts"], ["earnings", "Earnings", "Pay"], ["refer", "Refer a friend", "Refer"], ["account", "My account", "Account"]];
     app.innerHTML =
       '<div class="eyebrow">Welcome back</div><h1>' + esc(me.full_name) + "</h1>" +
@@ -301,7 +304,7 @@
       '<div class="toolbar" style="margin:0"><button class="btn" id="shareBtn">Share job link</button><button class="btn ghost" id="copyBtn">Copy link</button><a class="btn ghost" href="' + esc(VOS.JOB_URL) + '" target="_blank" rel="noopener">View job posting</a></div>' +
       '<p class="small" style="margin:12px 0 0">Your referral link: <a href="' + esc(VOS.REFER_URL) + '" target="_blank" rel="noopener"><b>' + esc(VOS.REFER_URL.replace(/^https?:\/\//, "")) + "</b></a></p>" +
       '<div class="notice" id="shareOk"></div>' +
-      '<p class="small muted" style="margin-top:16px">Referral discount: once you\'ve completed 200 tasks, each person you refer who completes their first 200 tasks lowers your VOS fee by $0.05 per task for 3 months. See section 3 of your agreement.</p></div></section>' +
+      '<p class="small muted" style="margin-top:16px">Referral discount: once you\'ve completed 200 tasks, each person you refer who completes their first 200 tasks lowers your VOS fee by <span id="refDisc">$0.05</span> per task for 3 months. See section 3 of your agreement.</p></div></section>' +
       '<section class="pane" data-pane="account">' + profileCard() +
       (waiver ? '<div class="card"><h2>My signed agreement</h2><p class="small muted">Signed ' + esc(new Date(waiver.signed_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })) + ".</p>" +
       (waiver.pdf_encrypted ? '<p class="small">🔒 This copy is stored encrypted because it shows your full ID number. Ask VOS if you need a copy.</p>' : '<button class="btn ghost" id="dlWaiver">Download my signed copy (PDF)</button>') + '<div class="error" id="dlErr"></div></div>' : "") +
