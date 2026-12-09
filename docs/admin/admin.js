@@ -758,7 +758,7 @@
       var b = by[w.week_start] || { gross: 0, bonus: 0, pay: 0, people: 0, lime: 0, mkt: 0, posb: 0 };
       var cut = r2(b.gross - (b.pay - b.bonus));
       return { ws: w.week_start, range: weekLabel(w.week_start, w.week_end), label: fmtShort(w.week_start), tasks: w.lime_tasks || 0, people: b.people,
-        gross: r2(b.gross), cut: cut, bonus: r2(b.bonus), posb: r2(b.posb), lime: r2(b.lime), mkt: r2(b.mkt), vosb: b.lime ? r2(Math.max(0, b.lime - b.posb - b.mkt)) : 0, paid: r2(b.pay), pct: b.gross ? Math.round(cut / b.gross * 1000) / 10 : 0 };
+        gross: r2(b.gross), cut: cut, bonus: r2(b.bonus), posb: r2(b.posb), lime: r2(b.lime), mkt: r2(b.mkt), vosb: r2(b.lime - b.bonus - b.mkt), paid: r2(b.pay), pct: b.gross ? Math.round(cut / b.gross * 1000) / 10 : 0 };
     });
     ovPts.forEach(function (p) { p.earn = r2(p.cut + p.vosb); });
     var L = ovPts[ovPts.length - 1], P = ovPts.length > 1 ? ovPts[ovPts.length - 2] : null;
@@ -775,7 +775,7 @@
         '<div><span>VOS earnings</span><b>' + money(L.earn) + "</b>" + delta(L.earn, P && P.earn, true) + '<em><i class="sw sw-cut"></i>Cut ' + money(L.cut) + ' + <i class="sw sw-bon"></i>bonus ' + money(L.vosb) + "</em></div>" +
         '<div><span>Team tasks</span><b>' + nf(L.tasks) + "</b>" + delta(L.tasks, P && P.tasks) + "</div>" +
         '<div><span>Lime paid for work</span><b>' + money(L.gross) + "</b><em>" + L.pct + "% kept by VOS · " + L.people + " people</em></div>" +
-        '<div><span>VOS bonus</span><b>' + money(L.vosb) + "</b><em>Lime bonus " + money(L.lime) + " − associates " + money(L.posb) + " − marketing " + money(L.mkt) + "</em></div>" +
+        '<div><span>VOS bonus</span><b>' + money(L.vosb) + "</b><em>Lime bonus " + money(L.lime) + " − associates " + money(L.bonus) + " − marketing " + money(L.mkt) + "</em></div>" +
       "</div>" +
       '<div class="tt-chart" id="ovChart" role="img"></div><div class="ov-legend" id="ovLegend"><span><i class="sw sw-cut"></i>VOS cut (fees kept)</span><span><i class="sw sw-bon"></i>VOS bonus (from Lime)</span></div>' +
       '<p class="tiny ov-foot">Last ' + ovPts.length + " weeks: <b>" + money(sum("cut")) + "</b> VOS cut · <b>" + nf(sum("tasks")) + "</b> tasks · <b>" + money(sum("vosb")) + "</b> VOS bonus · <b>" + money(sum("cut") + sum("vosb")) + "</b> VOS earnings in total. Click a bar to open that week.</p>" +
@@ -938,7 +938,7 @@
         return '<h3 class="sep-h">Bonus and marketing <span class="tiny">(not part of anyone\'s pay)</span></h3><div class="tablewrap"><table class="sep"><tbody>' +
           lb.map(function (e) { return '<tr><td><b>Lime bonus</b> <span class="badge">Paid to VOS</span></td><td>' + esc(personName(e.email)) + "\'s account</td>" +
             '<td class="num"><b>' + money(e.lime_bonus) + '</b></td><td class="num"><button class="linkbtn" data-alloc="1" data-amt="' + e.lime_bonus + '">Give some to an associate</button></td></tr>' +
-            (function () { var paid = rows.reduce(function (t, x) { return t + Math.max(0, +x.bonus); }, 0), mk = rows.reduce(function (t, x) { return t + +(x.marketing_fee || 0); }, 0), left = Math.max(0, +e.lime_bonus - paid - mk);
+            (function () { var paid = rows.reduce(function (t, x) { return t + +x.bonus; }, 0), mk = rows.reduce(function (t, x) { return t + +(x.marketing_fee || 0); }, 0), left = Math.round((+e.lime_bonus - paid - mk) * 100) / 100;
               return '<tr class="vosb"><td colspan="2"><b>VOS bonus</b> <span class="tiny">Lime bonus − bonuses to associates (' + money(paid) + ") − marketing (" + money(mk) + ")</span></td><td class=\"num\"><b>" + money(left) + '</b></td><td class="tiny num">VOS earnings · admin only</td></tr>'; })(); }).join("") +
           mf.map(function (e) { return '<tr><td><b>Marketing fee</b></td><td>' + esc(personName(e.email)) + '</td><td class="num"><b>' + money(e.marketing_fee) + '</b></td><td></td></tr>'; }).join("") +
           "</tbody></table></div>";
