@@ -1419,7 +1419,9 @@
         [["reminders", "Reminders"], ["earnings", "Weekly pay"], ["custom", "Your own message"]].map(function (m) { return '<button data-em="' + m[0] + '"' + (emMode === m[0] ? ' class="on"' : "") + ">" + m[1] + "</button>"; }).join("") +
       '</div></div><div id="emBody"><p class="muted">Loading…</p></div>' +
       '<div class="toolbar" style="margin:16px 0 0;flex-wrap:wrap"><button class="btn ghost" id="emPrev">Preview</button><button class="btn ghost" id="emTest">Send a test to me</button><button class="btn" id="emSend">Send</button></div>' +
-      '<div class="error" id="emErr"></div><div class="notice" id="emOk"></div></div>';
+      '<div class="error" id="emErr"></div><div class="notice" id="emOk"></div></div>' +
+      '<div class="card" id="emLogCard"><h2>Sent emails</h2><p class="muted">Loading…</p></div>';
+    drawEmailLog();
     $("emSave").onclick = async function () {
       var reply = $("emReply").value.trim();
       if (reply && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(reply)) { $("emSaved").textContent = "That reply-to email doesn't look right."; return; }
@@ -1522,6 +1524,7 @@
     $("emTest").onclick = async function () {
       var me = session && session.user && session.user.email; if (!me) return;
       this.disabled = true; var d = await call(payload({ test_to: me })); this.disabled = false;
+ if (d) drawEmailLog();
       if (d) $("emOk").textContent = d.results.length ? "Sent a test to " + me + " (" + d.results.length + " email" + (d.results.length > 1 ? "s" : "") + "). Check your inbox." + (d.results.some(function (x) { return x.status !== "sent"; }) ? " Some failed: " + d.results.map(function (x) { return x.detail; }).join("; ") : "") : "Nothing to send.";
     };
     $("emSend").onclick = async function () {
@@ -1532,8 +1535,48 @@
       var bad = d.results.filter(function (x) { return x.status !== "sent"; });
       if (bad.length) $("emErr").textContent = bad.length + " didn't send: " + bad.map(function (x) { return x.email + " (" + x.detail + ")"; }).join(", ");
       var good = d.results.length - bad.length;
-      if (good) { $("emOk").textContent = "Sent " + good + " email" + (good > 1 ? "s" : "") + "."; setTimeout(drawEmails, 1500); }
+      if (good) { $("emOk").textContent = "Sent " + good + " email" + (good > 1 ? "s" : "") + "."; setTimeout(drawEmails, 1500); } else drawEmailLog();
     };
+  }
+
+  // Every email sent from the Emails tab, newest first.
+  var logFilter = "all", logSearch = "", logShow = 25;
+  async function drawEmailLog() {
+    var card = $("emLogCard"); if (!card) return;
+    var rr = await Promise.all([sb.from("email_log").select("sent_at,to_email,kind,subject,status,detail").order("sent_at", { ascending: false }).limit(1000), sb.rpc("admin_contacts")]);
+    var r = rr[0], names = {}; (rr[1].data || []).forEach(function (c) { names[c.email] = c.name; });
+    if (!$("emLogCard")) return;
+    if (r.error) { card.innerHTML = '<h2>Sent emails</h2><p class="error">Could not load: ' + esc(r.error.message) + "</p>"; return; }
+    var all = r.data || [];
+    var label = function (k) {
+      if (/^test-/.test(k)) return "Test to yourself";
+      if (/^earnings /.test(k)) return "Weekly pay · " + fmtShort(k.slice(9));
+      return { account: "Create your account", steps: "Finish your steps", custom: "Your own message" }[k] || k;
+    };
+    var nameOf = function (e) { var n = names[e] || personName(e); return n && n !== e ? n : ""; };
+    var draw = function () {
+      var q = logSearch.trim().toLowerCase();
+      var rows = all.filter(function (x) {
+        if (logFilter === "real" && /^test-/.test(x.kind)) return false;
+        if (logFilter === "test" && !/^test-/.test(x.kind)) return false;
+        if (logFilter === "failed" && x.status === "sent") return false;
+        return !q || [x.to_email, nameOf(x.to_email), x.subject, label(x.kind)].join(" ").toLowerCase().indexOf(q) >= 0;
+      });
+      var failed = all.filter(function (x) { return x.status !== "sent"; }).length;
+      card.innerHTML = '<div class="ov-head"><div><h2 style="margin:0">Sent emails</h2><p class="tiny" style="margin:2px 0 0">' + all.length + " total" + (failed ? ' · <span style="color:var(--err)">' + failed + " failed</span>" : "") + "</p></div>" +
+        '<div class="toolbar" style="margin:0;gap:8px"><input type="search" id="logQ" placeholder="Search name, email or subject" value="' + esc(logSearch) + '" style="width:220px">' +
+        '<select id="logF" style="width:auto">' + [["all", "All"], ["real", "Sent to associates"], ["test", "Tests"], ["failed", "Failed"]].map(function (o) { return '<option value="' + o[0] + '"' + (logFilter === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div></div>" +
+        (rows.length ? '<div class="tablewrap" style="margin-top:12px"><table class="em-log"><thead><tr><th>When</th><th>To</th><th>Email</th><th>Subject</th><th>Status</th></tr></thead><tbody>' +
+          rows.slice(0, logShow).map(function (x) { var n = nameOf(x.to_email);
+            return "<tr><td>" + esc(fmtDateTime(x.sent_at)) + "</td><td>" + (n ? "<b>" + esc(n) + '</b><div class="tiny">' + esc(x.to_email) + "</div>" : esc(x.to_email)) + "</td><td>" + esc(label(x.kind)) + "</td><td>" + esc(x.subject || "") + "</td><td>" +
+              (x.status === "sent" ? '<span class="badge green">Sent</span>' : '<span class="badge" style="color:var(--err)">Failed</span><div class="tiny">' + esc(x.detail || "") + "</div>") + "</td></tr>"; }).join("") +
+          "</tbody></table></div>" + (rows.length > logShow ? '<button class="btn ghost sm" id="logMore" style="margin-top:10px">Show more (' + (rows.length - logShow) + " left)</button>" : "")
+          : '<p class="muted" style="margin-top:12px">' + (all.length ? "No emails match." : "No emails sent yet. They'll show up here.") + "</p>");
+      $("logF").onchange = function () { logFilter = this.value; logShow = 25; draw(); };
+      $("logQ").oninput = function () { logSearch = this.value; logShow = 25; var pos = this.selectionStart; draw(); var i = $("logQ"); i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} };
+      if ($("logMore")) $("logMore").onclick = function () { logShow += 50; draw(); };
+    };
+    draw();
   }
 
   // Edit the wording of an automatic email, with a live preview using a real person's details.

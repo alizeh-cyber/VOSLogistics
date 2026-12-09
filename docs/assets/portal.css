@@ -544,3 +544,11 @@ table.sep tr.vosb td { background:var(--accent-soft); }
 .tpl-grid textarea { width:100%; font:inherit; font-size:14px; padding:10px; border:1px solid #cfd4da; border-radius:8px; }
 .tpl-grid code { background:var(--soft); border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:11px; }
 @media (max-width:760px) { .tpl-grid { grid-template-columns:1fr; } .tpl-grid iframe { height:360px !important; } }
+table.em-log td { font-size:13px; }
+@media (max-width:600px) { #logQ { width:100% !important; } }
+@media (max-width:600px) {
+  table.em-log thead { display:none; }
+  table.em-log, table.em-log tbody, table.em-log tr, table.em-log td { display:block; width:auto; }
+  table.em-log tr { border-top:1px solid var(--line); padding:8px 0; }
+  table.em-log td { border:0; padding:1px 0; }
+}

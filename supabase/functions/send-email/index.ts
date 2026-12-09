@@ -169,7 +169,7 @@ Deno.serve(async (req) => {
   const replyTo = st.data?.email_reply_to || undefined;
   if (!replyTo) return json({ error: "Add a reply-to email in Emails settings first, so associates' replies reach you." }, 400);
 
-  const results: { email: string; kind: string; status: string; detail?: string }[] = [];
+  const results: { email: string; kind: string; status: string; detail?: string; subject?: string }[] = [];
   for (let i = 0; i < msgs.length; i += 100) {
     const chunk = msgs.slice(i, i + 100);
     const payload = chunk.map(({ r, m }) => ({
@@ -178,12 +178,12 @@ Deno.serve(async (req) => {
     }));
     const res = await fetch("https://api.resend.com/emails/batch", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const out = await res.json().catch(() => ({}));
-    chunk.forEach(({ r }, j) => {
+    chunk.forEach(({ r, m }, j) => {
       const ok = res.ok;
-      results.push({ email: testTo || r.email, kind: r.kind, status: ok ? "sent" : "failed", detail: ok ? (out?.data?.[j]?.id || "") : (out?.message || res.statusText) });
+      results.push({ email: testTo || r.email, kind: r.kind, subject: (testTo ? "[TEST] " : "") + m.subject, status: ok ? "sent" : "failed", detail: ok ? (out?.data?.[j]?.id || "") : (out?.message || res.statusText) });
     });
   }
-  if (!testTo) await sb.from("email_log").insert(results.map((x) => ({ to_email: x.email, kind: type === "earnings" ? "earnings " + body.week : x.kind, status: x.status, detail: x.detail })));
-  else await sb.from("email_log").insert(results.map((x) => ({ to_email: x.email, kind: "test-" + type, status: x.status, detail: x.detail })));
-  return json({ results });
+  if (!testTo) await sb.from("email_log").insert(results.map((x) => ({ to_email: x.email, kind: type === "earnings" ? "earnings " + body.week : x.kind, subject: x.subject, status: x.status, detail: x.detail })));
+  else await sb.from("email_log").insert(results.map((x) => ({ to_email: x.email, kind: "test-" + type, subject: x.subject, status: x.status, detail: x.detail })));
+  return json({ results: results.map(({ subject, ...x }) => x) });
 });
