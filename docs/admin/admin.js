@@ -760,6 +760,7 @@
       return { ws: w.week_start, range: weekLabel(w.week_start, w.week_end), label: fmtShort(w.week_start), tasks: w.lime_tasks || 0, people: b.people,
         gross: r2(b.gross), cut: cut, bonus: r2(b.bonus), posb: r2(b.posb), lime: r2(b.lime), mkt: r2(b.mkt), vosb: b.lime ? r2(Math.max(0, b.lime - b.posb - b.mkt)) : 0, paid: r2(b.pay), pct: b.gross ? Math.round(cut / b.gross * 1000) / 10 : 0 };
     });
+    ovPts.forEach(function (p) { p.earn = r2(p.cut + p.vosb); });
     var L = ovPts[ovPts.length - 1], P = ovPts.length > 1 ? ovPts[ovPts.length - 2] : null;
     var nf = function (n) { return Number(n).toLocaleString("en-US"); };
     var delta = function (a, b, isMoney) {
@@ -769,14 +770,14 @@
     };
     var sum = function (k) { return ovPts.reduce(function (t, p) { return t + p[k]; }, 0); };
     box.innerHTML = '<div class="ov-head"><div><h2 style="margin:0">Overview</h2><p class="tiny" style="margin:2px 0 0">Latest week: ' + esc(L.range) + "</p></div>" +
-      '<div class="ovseg" role="tablist"><button data-m="cut">VOS cut</button><button data-m="tasks">Team tasks</button></div></div>' +
+      '<div class="ovseg" role="tablist"><button data-m="cut">VOS earnings</button><button data-m="tasks">Team tasks</button></div></div>' +
       '<div class="ov-stats">' +
-        '<div><span>VOS cut</span><b>' + money(L.cut) + "</b>" + delta(L.cut, P && P.cut, true) + "</div>" +
+        '<div><span>VOS earnings</span><b>' + money(L.earn) + "</b>" + delta(L.earn, P && P.earn, true) + '<em><i class="sw sw-cut"></i>Cut ' + money(L.cut) + ' + <i class="sw sw-bon"></i>bonus ' + money(L.vosb) + "</em></div>" +
         '<div><span>Team tasks</span><b>' + nf(L.tasks) + "</b>" + delta(L.tasks, P && P.tasks) + "</div>" +
         '<div><span>Lime paid for work</span><b>' + money(L.gross) + "</b><em>" + L.pct + "% kept by VOS · " + L.people + " people</em></div>" +
         '<div><span>VOS bonus</span><b>' + money(L.vosb) + "</b><em>Lime bonus " + money(L.lime) + " − associates " + money(L.posb) + " − marketing " + money(L.mkt) + "</em></div>" +
       "</div>" +
-      '<div class="tt-chart" id="ovChart" role="img"></div>' +
+      '<div class="tt-chart" id="ovChart" role="img"></div><div class="ov-legend" id="ovLegend"><span><i class="sw sw-cut"></i>VOS cut (fees kept)</span><span><i class="sw sw-bon"></i>VOS bonus (from Lime)</span></div>' +
       '<p class="tiny ov-foot">Last ' + ovPts.length + " weeks: <b>" + money(sum("cut")) + "</b> VOS cut · <b>" + nf(sum("tasks")) + "</b> tasks · <b>" + money(sum("vosb")) + "</b> VOS bonus · <b>" + money(sum("cut") + sum("vosb")) + "</b> VOS earnings in total. Click a bar to open that week.</p>" +
       '<details class="tt-table"><summary class="small">Show as table</summary><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th><th class="num">Lime paid</th><th class="num">VOS cut</th><th class="num">% kept</th><th class="num">Lime bonus</th><th class="num">Bonuses to associates</th><th class="num">Marketing</th><th class="num">VOS bonus</th><th class="num">VOS earnings</th><th class="num">Paid out</th></tr></thead><tbody>' +
         ovPts.slice().reverse().map(function (p) { return "<tr><td>" + esc(p.range) + '</td><td class="num">' + nf(p.tasks) + '</td><td class="num">' + money(p.gross) + '</td><td class="num"><b>' + money(p.cut) + '</b></td><td class="num">' + p.pct + '%</td><td class="num">' + money(p.lime) + '</td><td class="num">' + money(p.bonus) + '</td><td class="num">' + money(p.mkt) + '</td><td class="num">' + money(p.vosb) + '</td><td class="num"><b>' + money(p.cut + p.vosb) + '</b></td><td class="num">' + money(p.paid) + "</td></tr>"; }).join("") +
@@ -788,19 +789,20 @@
     var box = $("overview"); if (!box) return;
     box.querySelectorAll(".ovseg button").forEach(function (b) { var on = b.dataset.m === ovMode; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
     var cut = ovMode === "cut";
-    ovPts.forEach(function (p) { p.value = cut ? p.cut : p.tasks; });
-    $("ovChart").setAttribute("aria-label", "Bar chart of " + (cut ? "VOS cut" : "team tasks") + " per week");
+    ovPts.forEach(function (p) { p.value = cut ? p.earn : p.tasks; p.base = cut ? p.cut : p.tasks; });
+    $("ovLegend").hidden = !cut;
+    $("ovChart").setAttribute("aria-label", "Bar chart of " + (cut ? "VOS earnings (cut plus bonus)" : "team tasks") + " per week");
     barChart("ovChart", ovPts, cut ? function (v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); } : function (v) { return Number(v).toLocaleString("en-US"); },
-      cut ? "#2f5d8a" : "#3f7d1c", function (p) {
-        return "<b>" + esc(p.range) + "</b><br>" + (cut ? "VOS cut " + money(p.cut) + " (" + p.pct + "%)" : Number(p.tasks).toLocaleString("en-US") + " tasks · " + p.people + " people") +
-          (p.lime ? '<br><span class="muted">VOS bonus ' + money(p.vosb) + " (of " + money(p.lime) + " Lime bonus)</span>" : "") +
+      cut ? "#2f5d8a" : "#3f7d1c", cut ? "#d08a1e" : null, function (p) {
+        return "<b>" + esc(p.range) + "</b><br>" + (cut ? "VOS earnings <b>" + money(p.earn) + '</b><br><i class="sw sw-cut"></i>Cut ' + money(p.cut) + " (" + p.pct + "%)" + (p.vosb ? '<br><i class="sw sw-bon"></i>Bonus ' + money(p.vosb) : "") : Number(p.tasks).toLocaleString("en-US") + " tasks · " + p.people + " people") +
+          (p.lime && !cut ? '<br><span class="muted">VOS bonus ' + money(p.vosb) + "</span>" : "") +
           (p.bonus ? '<br><span class="muted">Bonuses to associates ' + money(p.bonus) + "</span>" : "");
       });
   }
   function fmtShort(d) { var p = d.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   function niceMax(v) { if (v <= 0) return 10; var m = Math.pow(10, Math.floor(Math.log10(v))), n = v / m; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * m; }
   // Simple bar chart: soft bars, latest week in full colour, hover for details, click to open the week.
-  function barChart(id, pts, fmt, color, tipHtml) {
+  function barChart(id, pts, fmt, color, color2, tipHtml) {
     var el = $(id); if (!el || !pts.length) return;
     var W = el.clientWidth || 600, H = 200, Lp = 54, Rr = 4, T = 22, B = 24;
     el.dataset.w = W;
@@ -819,9 +821,18 @@
       var cx = x0 + slot * i + slot / 2, top = y(Math.max(0, p.value)), h = Math.max(0, T + ph - top), r = Math.min(6, bw / 2, h), last = i === n - 1;
       var path = h > 0 ? "M" + (cx - bw / 2) + "," + (T + ph) + "V" + (top + r) + "Q" + (cx - bw / 2) + "," + top + " " + (cx - bw / 2 + r) + "," + top + "H" + (cx + bw / 2 - r) + "Q" + (cx + bw / 2) + "," + top + " " + (cx + bw / 2) + "," + (top + r) + "V" + (T + ph) + "Z" : "";
       var lab = (i % step === (n - 1) % step) ? '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" class="tt-ax' + (last ? " tt-last" : "") + '">' + esc(p.label) + "</text>" : "";
-      var val = last ? '<text x="' + cx + '" y="' + (top - 7) + '" text-anchor="middle" class="tt-val">' + (p.value % 1 ? money(p.value) : fmt(p.value)) + "</text>" : "";
+      var va = cx + 34 > W - Rr ? "end" : "middle";
+      var val = last ? '<text x="' + (va === "end" ? W - Rr : cx) + '" y="' + (top - 7) + '" text-anchor="' + va + '" class="tt-val">' + (p.value % 1 ? money(p.value) : fmt(p.value)) + "</text>" : "";
+      // Stacked: whole bar in the second colour, the base part (e.g. VOS cut) drawn over it from the bottom.
+      var stack = "";
+      if (color2 && p.base != null && p.value > p.base && h > 0) {
+        var bt = y(Math.max(0, p.base));
+        var L0 = cx - bw / 2, R0 = cx + bw / 2, rr = Math.min(r, bt - top);
+        var topSeg = "M" + L0 + "," + bt + "V" + (top + rr) + "Q" + L0 + "," + top + " " + (L0 + rr) + "," + top + "H" + (R0 - rr) + "Q" + R0 + "," + top + " " + R0 + "," + (top + rr) + "V" + bt + "Z";
+        stack = (p.base > 0 ? '<path d="M' + L0 + "," + (T + ph) + "V" + bt + "H" + R0 + "V" + (T + ph) + 'Z" fill="' + color + '"/>' : "") + '<path d="' + topSeg + '" fill="' + color2 + '"/>';
+      }
       return '<g class="tt-bar' + (last ? " last" : "") + '" data-i="' + i + '"><rect x="' + (x0 + slot * i) + '" y="0" width="' + slot + '" height="' + (T + ph) + '" fill="transparent"/>' +
-        '<path d="' + path + '" fill="' + color + '"/>' + val + lab + "</g>";
+        (stack || '<path d="' + path + '" fill="' + color + '"/>') + val + lab + "</g>";
     }).join("");
     el.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' + g + bars + '</svg><div class="tt-tip" hidden></div>';
     var tip = el.querySelector(".tt-tip");

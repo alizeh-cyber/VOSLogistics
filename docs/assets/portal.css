@@ -499,3 +499,14 @@ table.sep tr:first-child td { border-top:0; }
 .ba-sum .neg b { color:var(--err); }
 @media (max-width:560px) { .ba-line { grid-template-columns:1fr 1fr; } .ba-line .baNote { grid-column:1; } .ba-sum { grid-template-columns:1fr 1fr; } }
 table.sep tr.vosb td { background:var(--accent-soft); }
+
+.sw { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.sw-cut { background:#2f5d8a; } .sw-bon { background:#d08a1e; }
+.ov-legend { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:2px 0 0; }
+.ov-legend[hidden] { display:none; }
+@media (max-width:600px) {
+  table.sep, table.sep tbody, table.sep tr, table.sep td { display:block; width:auto; }
+  table.sep tr { border-top:1px solid var(--line); padding:8px 0; }
+  table.sep tr:first-child { border-top:0; }
+  table.sep td { border:0; padding:2px 0; text-align:left; }
+}
