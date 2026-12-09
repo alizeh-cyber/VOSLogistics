@@ -510,3 +510,19 @@ table.sep tr.vosb td { background:var(--accent-soft); }
   table.sep tr:first-child { border-top:0; }
   table.sep td { border:0; padding:2px 0; text-align:left; }
 }
+/* Lime bonus split panel (admin weekly payroll) */
+.split { border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:4px 0 16px; background:var(--soft); }
+.split-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.split-head .k { display:block; font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.split-head .big { display:block; font-size:24px; font-variant-numeric:tabular-nums; line-height:1.2; }
+.split-bar { display:flex; height:12px; border-radius:999px; overflow:hidden; background:#e7eaee; margin:12px 0; gap:2px; }
+.split-bar i { display:block; height:100%; }
+.split-bar i[style*="width:0%"] { display:none; }
+.c-asc, .sw-asc { background:#3f7d1c; } .c-mkt, .sw-mkt { background:#7a5ab8; } .c-vos { background:#d08a1e; }
+.split-rows { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.split-rows > div { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+.split-rows span { display:block; font-size:12px; color:var(--muted); font-weight:600; }
+.split-rows b { display:block; font-size:18px; font-variant-numeric:tabular-nums; margin:2px 0; }
+.split-rows em { display:block; font-style:normal; font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
+.split-rows .neg b { color:var(--err); }
+@media (max-width:600px) { .split-rows { grid-template-columns:1fr; } }

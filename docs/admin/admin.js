@@ -915,12 +915,61 @@
     }; });
   }
 
+  // The Lime bonus for a week and where it went: associates, marketing, and what's left for VOS.
+  function splitPanel(rows) {
+    var r2 = function (n) { return Math.round(n * 100) / 100; };
+    var lime = r2(rows.reduce(function (t, e) { return t + +(e.lime_bonus || 0); }, 0));
+    var mk = r2(rows.reduce(function (t, e) { return t + +(e.marketing_fee || 0); }, 0));
+    var bon = rows.filter(function (e) { return +e.bonus; });
+    var asc = r2(bon.reduce(function (t, e) { return t + +e.bonus; }, 0));
+    if (!lime && !mk) return "";
+    var left = r2(lime - asc - mk), owners = rows.filter(function (e) { return +e.lime_bonus; }).map(function (e) { return esc(personName(e.email)); });
+    var whole = Math.max(lime, asc + mk) || 1, pc = function (n) { return Math.max(0, n) / whole * 100 + "%"; };
+    var sg = function (n) { return (n < 0 ? "−" : "") + money(Math.abs(n)); };
+    return '<div class="split"><div class="split-head"><div><span class="k">Lime bonus this week</span><b class="big">' + money(lime) + '</b><span class="tiny">' + (owners.length ? "Paid to VOS on " + owners.join(" and ") + "'s account" : "") + "</span></div>" +
+      (lime ? '<button class="btn sm" id="splitEdit">Split bonus</button>' : "") + "</div>" +
+      '<div class="split-bar" role="img" aria-label="Associates ' + money(asc) + ", marketing " + money(mk) + ", VOS bonus " + sg(left) + '"><i class="c-asc" style="width:' + pc(asc) + '"></i><i class="c-mkt" style="width:' + pc(mk) + '"></i><i class="c-vos" style="width:' + pc(left) + '"></i></div>' +
+      '<div class="split-rows">' +
+        '<div><span><i class="sw sw-asc"></i>To associates</span><b>' + money(asc) + '</b><em>' + (bon.length ? bon.map(function (e) { return esc(personName(e.email).split(" ")[0]) + " " + sg(+e.bonus); }).join(" · ") : "Nobody yet") + "</em></div>" +
+        '<div><span><i class="sw sw-mkt"></i>Marketing</span><b>' + money(mk) + "</b><em>Not part of anyone's pay</em></div>" +
+        '<div class="' + (left < 0 ? "neg" : "") + '"><span><i class="sw sw-bon"></i>VOS bonus</span><b>' + sg(left) + "</b><em>" + (left < 0 ? "Over the Lime bonus; comes out of VOS cut" : "VOS earnings · admin only") + "</em></div>" +
+      "</div></div>";
+  }
+  // Re-open the split popup for a week that's already uploaded, filled in with what's saved now.
+  async function editSplit(w, rows) {
+    var owners = rows.filter(function (e) { return +e.lime_bonus; }).map(function (e) { return { limeName: e.lime_name, limeBonus: +e.lime_bonus }; });
+    if (!owners.length) return;
+    var total = Math.round(owners.reduce(function (t, o) { return t + o.limeBonus; }, 0) * 100) / 100;
+    var cur = rows.filter(function (e) { return +e.bonus > 0; });
+    var mk = {}; rows.forEach(function (e) { if (+e.marketing_fee) mk[e.lime_name] = +e.marketing_fee; });
+    var plan = await askBonusPlan({ weekStart: w.week_start, weekEnd: w.week_end, rows: rows.map(function (e) { return { limeName: e.lime_name }; }) }, owners, total,
+      { lines: cur.map(function (e) { return { lime: e.lime_name, amt: +e.bonus, note: e.bonus_note || "" }; }), mk: mk });
+    if (!plan) return;
+    var by = {}; plan.lines.forEach(function (L) { var b = by[L.lime] = by[L.lime] || { amt: 0, notes: [], email: L.email }; b.amt += L.amt; if (L.note) b.notes.push(L.note); });
+    var errs = [], now = new Date().toISOString(), q;
+    for (var i = 0; i < cur.length; i++) { var e = cur[i]; if (by[e.lime_name]) continue;
+      q = e.manual && !e.tasks && !+e.adjustment && !+e.lime_bonus ? await sb.from("payroll_entries").delete().eq("week_start", w.week_start).eq("lime_name", e.lime_name)
+        : await sb.from("payroll_entries").update({ bonus: 0, bonus_note: null, updated_at: now }).eq("week_start", w.week_start).eq("lime_name", e.lime_name);
+      if (q.error) errs.push(q.error.message); }
+    for (var k in by) { var b = by[k], amt = Math.round(b.amt * 100) / 100, note = b.notes.join(" · ") || "Bonus";
+      var has = rows.some(function (e) { return e.lime_name === k; });
+      q = has ? await sb.from("payroll_entries").update({ bonus: amt, bonus_note: note, updated_at: now }).eq("week_start", w.week_start).eq("lime_name", k)
+        : await sb.from("payroll_entries").insert({ week_start: w.week_start, lime_name: k, email: b.email, tasks: 0, gross: 0, fee_per_task: 0, fee_override: true, bonus: amt, bonus_note: note, manual: true });
+      if (q.error) errs.push(q.error.message); }
+    for (var j = 0; j < owners.length; j++) { var o = owners[j];
+      q = await sb.from("payroll_entries").update({ marketing_fee: plan.mk[o.limeName] || 0, updated_at: now }).eq("week_start", w.week_start).eq("lime_name", o.limeName);
+      if (q.error) errs.push(q.error.message); }
+    if (errs.length) alert("Some changes didn't save: " + errs.join("; "));
+    drawWeek(w); drawTeamTasks(lastWeeks); drawBonuses();
+  }
+
   async function drawWeek(w) {
     var r = await sb.from("payroll_entries").select("*").eq("week_start", w.week_start);
     var rows = (r.data || []).sort(function (a, b) { return personName(a.email).localeCompare(personName(b.email)); });
     var T = { tasks: 0, gross: 0, rent: 0, bonus: 0, adj: 0, pay: 0 };
     rows.forEach(function (e) { T.tasks += e.tasks; T.gross += +e.gross; T.rent += +e.rent_total; T.bonus += +e.bonus; T.adj += +(e.adjustment || 0); T.pay += +e.actual_pay; });
     var h = '<p class="small muted">Uploaded ' + esc(fmtDateTime(w.uploaded_at)) + (w.source_file ? " from " + esc(w.source_file) : "") + ". Edit rent, bonus or adjustment in a box and press Enter or click away; earnings update right away. Adjustments are one-off corrections (for example, a past underpayment).</p>" +
+      splitPanel(rows) +
       '<div class="tablewrap"><table class="pay"><thead><tr><th>Name</th><th>Lime name</th><th class="num">Tasks</th><th class="num">Gross pay</th><th class="num">Rent / task</th><th class="num">Rent total</th><th class="num">Bonus</th><th class="num">Adjustment</th><th class="num">Actual pay</th></tr></thead><tbody>' +
       rows.map(function (e) {
         var why = e.fee_override ? "Set by hand" : (planLabel(e.plan) + (e.referrals ? " − " + e.referrals + " referral" + (e.referrals > 1 ? "s" : "") : ""));
@@ -932,17 +981,6 @@
           '<td class="num"><b>' + money(e.actual_pay) + "</b></td></tr>";
       }).join("") +
       '</tbody><tfoot><tr><th>Total (' + rows.length + ' people)</th><th></th><th class="num">' + T.tasks + '</th><th class="num">' + money(T.gross) + '</th><th></th><th class="num">' + money(T.rent) + '</th><th class="num">' + money(T.bonus) + '</th><th class="num">' + money(T.adj) + '</th><th class="num">' + money(T.pay) + "</th></tr></tfoot></table></div>" +
-      (function () {
-        var lb = rows.filter(function (e) { return +e.lime_bonus; }), mf = rows.filter(function (e) { return +e.marketing_fee; });
-        if (!lb.length && !mf.length) return "";
-        return '<h3 class="sep-h">Bonus and marketing <span class="tiny">(not part of anyone\'s pay)</span></h3><div class="tablewrap"><table class="sep"><tbody>' +
-          lb.map(function (e) { return '<tr><td><b>Lime bonus</b> <span class="badge">Paid to VOS</span></td><td>' + esc(personName(e.email)) + "\'s account</td>" +
-            '<td class="num"><b>' + money(e.lime_bonus) + '</b></td><td class="num"><button class="linkbtn" data-alloc="1" data-amt="' + e.lime_bonus + '">Give some to an associate</button></td></tr>' +
-            (function () { var paid = rows.reduce(function (t, x) { return t + +x.bonus; }, 0), mk = rows.reduce(function (t, x) { return t + +(x.marketing_fee || 0); }, 0), left = Math.round((+e.lime_bonus - paid - mk) * 100) / 100;
-              return '<tr class="vosb"><td colspan="2"><b>VOS bonus</b> <span class="tiny">Lime bonus − bonuses to associates (' + money(paid) + ") − marketing (" + money(mk) + ")</span></td><td class=\"num\"><b>" + money(left) + '</b></td><td class="tiny num">VOS earnings · admin only</td></tr>'; })(); }).join("") +
-          mf.map(function (e) { return '<tr><td><b>Marketing fee</b></td><td>' + esc(personName(e.email)) + '</td><td class="num"><b>' + money(e.marketing_fee) + '</b></td><td></td></tr>'; }).join("") +
-          "</tbody></table></div>";
-      })() +
       '<p class="small" style="margin-top:12px"><b>VOS cut: ' + money(T.gross - (T.pay - T.bonus)) + "</b> (fees kept" + (T.adj ? ", after adjustments" : "") + ")" + (T.bonus ? " · Bonuses paid: " + money(T.bonus) + " (separate)" : "") + (w.lime_fee != null ? ' · Lime report total: ' + (w.lime_tasks || 0) + " tasks, " + money(w.lime_fee) : "") + "</p>" +
       '<div class="toolbar" style="margin:12px 0 0"><button class="btn ghost sm" id="recalc">Recalculate rent</button>' + (w.pdf_path ? '<button class="btn ghost sm" id="limeDl">Lime report (PDF)</button>' : "") + '<button class="btn ghost sm" id="csv">Download for Excel (CSV)</button><button class="btn danger sm" id="delWeek">Delete this week</button></div>';
     $("payBox").innerHTML = h;
@@ -954,11 +992,7 @@
     }
     $("payBox").querySelectorAll("[data-fee]").forEach(function (i) { i.onchange = function () { save(i.dataset.fee, { fee_per_task: Math.max(0, +i.value || 0), fee_override: true }); }; });
     $("payBox").querySelectorAll("[data-bonus]").forEach(function (i) { i.onchange = function () { save(i.dataset.bonus, { bonus: +i.value || 0 }).then(function () { drawBonuses(); }); }; });
-    $("payBox").querySelectorAll("[data-alloc]").forEach(function (b) { b.onclick = function () {
-      if (!$("bnWho")) return;
-      $("bnWho").value = ""; $("bnWeek").value = w.week_start; $("bnAmt").value = ""; $("bnNote").value = "Bonus";
-      $("bonusCard").scrollIntoView({ behavior: "smooth", block: "center" }); $("bnWho").focus();
-    }; });
+    if ($("splitEdit")) $("splitEdit").onclick = function () { editSplit(w, rows); };
     $("payBox").querySelectorAll("[data-adj]").forEach(function (i) { i.onchange = function () { save(i.dataset.adj, { adjustment: +i.value || 0 }); }; });
     $("payBox").querySelectorAll("[data-auto]").forEach(function (b) { b.onclick = async function () {
       await sb.from("payroll_entries").update({ fee_override: false }).eq("week_start", w.week_start).eq("lime_name", b.dataset.auto);
@@ -1053,12 +1087,12 @@
     // Re-uploading a week whose bonus was already split: keep what's there.
     var ex = await sb.from("payroll_entries").select("lime_bonus").eq("week_start", rep.weekStart).gt("lime_bonus", 0);
     var prev = (ex.data || []).reduce(function (t, x) { return t + +x.lime_bonus; }, 0);
-    if (Math.abs(prev - total) < 0.005) return doImport(rep, fileName, file, null, " This week's Lime bonus was already allocated; you can change it under Bonuses.");
+    if (Math.abs(prev - total) < 0.005) return doImport(rep, fileName, file, null, " This week's Lime bonus was already split; use Split bonus on the week to change it.");
     var plan = await askBonusPlan(rep, owners, total);
     if (!plan) { if ($("upMsg")) $("upMsg").textContent = "Upload cancelled. Nothing was saved."; if ($("limePdf")) $("limePdf").value = ""; return; }
     return doImport(rep, fileName, file, plan);
   }
-  async function askBonusPlan(rep, owners, total) {
+  async function askBonusPlan(rep, owners, total, pre) {
     var ln = await sb.from("lime_names").select("lime_name,email");
     var names = (ln.data || []).slice().sort(function (a, b) { return personName(a.email).localeCompare(personName(b.email)); });
     var emailOf = {}; names.forEach(function (n) { emailOf[n.lime_name] = n.email; });
@@ -1066,18 +1100,19 @@
     var opts = '<option value="">Choose a person…</option>' + names.map(function (n) { return '<option value="' + esc(n.lime_name) + '">' + esc(personName(n.email)) + (inWeek[n.lime_name] ? "" : " (not in this report)") + "</option>"; }).join("");
     var first = function (lime) { return personName(emailOf[lime] || lime).split(" ")[0]; };
     return new Promise(function (resolve) {
-      var m = modal('<h2>Allocate this week\'s Lime bonus</h2>' +
+      var m = modal('<h2>' + (pre ? "Split this week\'s Lime bonus" : "Allocate this week\'s Lime bonus") + '</h2>' +
         '<p class="small">Week ' + esc(weekLabel(rep.weekStart, rep.weekEnd)) + ". Lime paid " + owners.map(function (o) { return "<b>" + money(o.limeBonus) + "</b> on " + esc(personName(emailOf[o.limeName] || o.limeName)) + "'s account"; }).join(" and ") +
-        ". Allocate bonuses to associates and the marketing fee before this week is added. Whatever is left is VOS\'s bonus.</p>" +
+        ". " + (pre ? "Change who gets a bonus and how much goes to marketing." : "Allocate bonuses to associates and the marketing fee before this week is added.") + " Whatever is left is VOS\'s bonus.</p>" +
         '<h3 class="sep-h" style="margin-top:14px">Give to associates</h3><div id="baLines"></div>' +
         '<button type="button" class="linkbtn" id="baMore" style="margin-top:6px">+ Add another person</button>' +
-        owners.map(function (o) { return '<h3 class="sep-h">Marketing fee</h3><div class="hrow" style="gap:8px;align-items:center"><input type="number" step="0.01" min="0" data-bamk="' + esc(o.limeName) + '" placeholder="$ 0.00" style="max-width:140px"><span class="tiny">Recorded separately; not part of anyone\'s pay.</span></div>'; }).join("") +
+        owners.map(function (o) { return '<h3 class="sep-h">Marketing fee</h3><div class="hrow" style="gap:8px;align-items:center"><input type="number" step="0.01" min="0" data-bamk="' + esc(o.limeName) + '" placeholder="$ 0.00" style="max-width:140px" value="' + (pre && pre.mk[o.limeName] ? pre.mk[o.limeName].toFixed(2) : "") + '"><span class="tiny">Recorded separately; not part of anyone\'s pay.</span></div>'; }).join("") +
         '<div class="ba-sum" id="baSum"></div><div class="error" id="baErr"></div>' +
-        '<div class="toolbar" style="margin:14px 0 0;justify-content:flex-end"><button type="button" class="btn ghost" id="baCancel">Cancel upload</button><button type="button" class="btn" id="baGo">Save and add the week</button></div>');
+        '<div class="toolbar" style="margin:14px 0 0;justify-content:flex-end"><button type="button" class="btn ghost" id="baCancel">' + (pre ? "Cancel" : "Cancel upload") + '</button><button type="button" class="btn" id="baGo">' + (pre ? "Save" : "Save and add the week") + '</button></div>');
       var lines = m.querySelector("#baLines");
-      var addLine = function () {
+      var addLine = function (v) {
         var d = document.createElement("div"); d.className = "ba-line";
         d.innerHTML = '<select class="baWho">' + opts + '</select><input type="number" step="0.01" min="0" class="baAmt" placeholder="$ amount"><input type="text" class="baNote" maxlength="120" placeholder="Reason they\'ll see" value="Bonus"><button type="button" class="linkbtn baX" aria-label="Remove line">✕</button>';
+        if (v) { d.querySelector(".baWho").value = v.lime; d.querySelector(".baAmt").value = v.amt.toFixed(2); d.querySelector(".baNote").value = v.note; }
         d.querySelector(".baX").onclick = function () { d.remove(); upd(); };
         d.querySelectorAll("input,select").forEach(function (i) { i.oninput = upd; i.onchange = upd; });
         lines.appendChild(d);
@@ -1098,18 +1133,20 @@
       var upd = function () {
         var r = read(), left = Math.round((total - r.given - r.mkT) * 100) / 100;
         m.querySelector("#baSum").innerHTML = '<div><span>Lime bonus</span><b>' + money(total) + '</b></div><div><span>To associates</span><b>' + money(r.given) + '</b></div><div><span>Marketing</span><b>' + money(r.mkT) + '</b></div><div class="' + (left < 0 ? "neg" : "") + '"><span>VOS bonus</span><b>' + (left < 0 ? "−" : "") + money(Math.abs(left)) + "</b></div>" +
-          '<p class="tiny" style="grid-column:1/-1;margin:4px 0 0">' + (left < 0 ? "That's more than the Lime bonus. Lower an amount." : "The rest is VOS's bonus. It counts as VOS earnings and only shows in the admin console.") + "</p>";
+          '<p class="tiny" style="grid-column:1/-1;margin:4px 0 0">' + (left < 0 ? (pre ? "That's more than the Lime bonus; the extra comes out of VOS cut." : "That's more than the Lime bonus. Lower an amount.") : "The rest is VOS's bonus. It counts as VOS earnings and only shows in the admin console.") + "</p>";
         return left;
       };
       m.querySelectorAll("[data-bamk]").forEach(function (i) { i.oninput = upd; });
-      addLine(); upd();
+      if (pre && pre.lines.length) pre.lines.forEach(addLine); else addLine();
+      upd();
       m.querySelector("#baMore").onclick = function () { addLine(); upd(); };
       m.querySelector("#baCancel").onclick = function () { m.remove(); resolve(null); };
       m.querySelector("#baGo").onclick = function () {
         var r = read(), left = upd(), err = m.querySelector("#baErr");
         if (r.bad) { err.textContent = r.bad; return; }
-        if (left < -0.004) { err.textContent = "The amounts add up to more than the Lime bonus (" + money(total) + ")."; return; }
-        if (!r.lines.length && !confirm("Give none of the " + money(total) + " Lime bonus to associates this week?")) return;
+        if (left < -0.004 && !pre) { err.textContent = "The amounts add up to more than the Lime bonus (" + money(total) + ")."; return; }
+        if (left < -0.004 && !confirm("That's " + money(-left) + " more than the Lime bonus. The extra comes out of VOS cut. Save anyway?")) return;
+        if (!r.lines.length && !pre && !confirm("Give none of the " + money(total) + " Lime bonus to associates this week?")) return;
         m.remove(); resolve(r);
       };
     });
