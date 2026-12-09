@@ -1436,7 +1436,8 @@
     var listHtml = function (groups) {
       return groups.map(function (g) {
         if (!g.rows.length) return "";
-        return '<h3 class="sep-h">' + esc(g.title) + ' <span class="tiny">(' + g.rows.length + ')</span> <button class="linkbtn tiny" data-all="' + g.id + '">Select all</button> · <button class="linkbtn tiny" data-none="' + g.id + '">None</button></h3>' +
+        return '<h3 class="sep-h em-h"><span>' + esc(g.title) + ' <span class="tiny">(' + g.rows.length + ')</span> <button class="linkbtn tiny" data-all="' + g.id + '">Select all</button> · <button class="linkbtn tiny" data-none="' + g.id + '">None</button></span>' +
+          (g.tpl ? '<button class="btn ghost sm" data-tpl="' + g.tpl + '">✎ Edit this email</button>' : "") + "</h3>" +
           '<div class="em-list">' + g.rows.map(function (r) {
             var i = rows.indexOf(r);
             return '<label class="em-row"><input type="checkbox" data-i="' + i + '" data-g="' + g.id + '"' + (r._on ? " checked" : "") + '><span class="em-name"><b>' + esc(r.name || r.email) + '</b> <span class="tiny">' + esc(r.email) + "</span></span>" +
@@ -1459,7 +1460,7 @@
       rows = (r.data || []).filter(function (x) { return x.kind === "account" || (x.missing || []).length; });
       rows.forEach(function (x) { x._on = true; x._info = (x.kind === "steps" ? "Needs: " + x.missing.map(function (m) { return STEP[m] || m; }).join(", ") : (x.last_week ? "Last worked " + esc(fmtDate(x.last_week + "T12:00:00")) : "Hasn't worked yet")) + " " + sent(x.kind, x.email); });
       box.innerHTML = '<p class="small muted">"Create your account" goes to people on the team list who haven\'t signed up. "Finish your steps" lists exactly what each person still needs to do.</p>' +
-        listHtml([{ id: "a", title: "Create your account", rows: rows.filter(function (x) { return x.kind === "account"; }) }, { id: "s", title: "Finish your steps", rows: rows.filter(function (x) { return x.kind === "steps"; }) }]);
+        listHtml([{ id: "a", tpl: "account", title: "Create your account", rows: rows.filter(function (x) { return x.kind === "account"; }) }, { id: "s", tpl: "steps", title: "Finish your steps", rows: rows.filter(function (x) { return x.kind === "steps"; }) }]);
     } else if (emMode === "earnings") {
       var wk = await sb.from("payroll_weeks").select("week_start,week_end").order("week_start", { ascending: false });
       var weeks = wk.data || []; if (!weeks.length) { box.innerHTML = '<p class="muted">Upload a Lime weekly report first.</p>'; count(); return; }
@@ -1470,7 +1471,7 @@
         x._info = x.tasks + " tasks · <b>" + money(x.pay) + "</b>" + (Number(x.bonus) ? " · bonus " + money(x.bonus) : "") + " " + (already ? '<span class="badge">Emailed ' + esc(fmtDate(already)) + "</span>" : ""); return x; });
       box.innerHTML = '<label for="emWk">Week</label><select id="emWk" style="width:auto">' + weeks.map(function (w) { return '<option value="' + w.week_start + '"' + (w.week_start === emWeek ? " selected" : "") + ">" + weekLabel(w.week_start, w.week_end) + "</option>"; }).join("") + "</select>" +
         '<p class="small muted">Each person gets their own pay for that week: tasks, Lime pay, rent, any bonus or adjustment, and total. People already emailed for this week are unticked.</p>' +
-        listHtml([{ id: "e", title: "Worked this week", rows: rows }]);
+        listHtml([{ id: "e", tpl: "earnings", title: "Worked this week", rows: rows }]);
       $("emWk").onchange = function () { emWeek = this.value; drawEmails(); };
     } else {
       var c = await sb.rpc("admin_contacts");
@@ -1488,6 +1489,7 @@
         box.querySelectorAll("input[data-i]").forEach(function (cb) { cb.checked = rows[+cb.dataset.i]._on; }); count(); }; });
     }
     bindList();
+    box.querySelectorAll("[data-tpl]").forEach(function (b) { b.onclick = function () { editTemplate(b.dataset.tpl, versions); }; });
     var payload = function (extra) {
       var b = { type: emMode, versions: versions, week: emWeek, recipients: rows.filter(function (x) { return x._on; }).map(function (x) { return { email: x.email, kind: x.kind }; }) };
       if (emMode === "custom") { b.subject = $("emSubj").value.trim(); b.message = $("emMsg").value.trim(); b.link = $("emLink").checked; }
@@ -1531,6 +1533,65 @@
       if (bad.length) $("emErr").textContent = bad.length + " didn't send: " + bad.map(function (x) { return x.email + " (" + x.detail + ")"; }).join(", ");
       var good = d.results.length - bad.length;
       if (good) { $("emOk").textContent = "Sent " + good + " email" + (good > 1 ? "s" : "") + "."; setTimeout(drawEmails, 1500); }
+    };
+  }
+
+  // Edit the wording of an automatic email, with a live preview using a real person's details.
+  async function editTemplate(kind, versions) {
+    var NAMES = { account: "Create your account", steps: "Finish your steps", earnings: "Weekly pay" };
+    var HELP = {
+      account: "<code>{first}</code> first name · <code>{email}</code> the email they should sign up with · <code>{button}</code> where the button goes",
+      steps: "<code>{first}</code> first name · <code>{steps}</code> their list of unfinished steps · <code>{button}</code> where the button goes",
+      earnings: "<code>{first}</code> first name · <code>{week}</code> the week · <code>{pay}</code> their total · <code>{pay_table}</code> the pay breakdown · <code>{notes}</code> bonus/adjustment notes · <code>{button}</code> where the button goes"
+    };
+    var d = await sb.functions.invoke("send-email", { body: { defaults: true } });
+    var def = d.data && d.data.defaults && d.data.defaults[kind];
+    if (!def) { alert("Couldn't load the email. Please try again."); return; }
+    var cur = await sb.from("email_templates").select("subject,body,button,updated_at").eq("kind", kind).maybeSingle();
+    var t = cur.data || def;
+    var m = modal('<h2>Edit email: ' + esc(NAMES[kind]) + '</h2>' +
+      '<p class="small muted">' + (cur.data ? "Last changed " + esc(fmtDateTime(cur.data.updated_at)) + "." : "This is the original wording.") + ' Changes apply to every email of this type sent after you save.</p>' +
+      '<div class="tpl-grid"><div>' +
+        '<label for="tSubj">Subject</label><input type="text" id="tSubj" maxlength="160">' +
+        '<label for="tBody">Message</label><textarea id="tBody" rows="14" maxlength="6000"></textarea>' +
+        '<label for="tBtn">Button text <span class="tiny">(leave empty for no button)</span></label><input type="text" id="tBtn" maxlength="40">' +
+        '<p class="tiny" style="margin-top:10px">Fill-ins: ' + HELP[kind] + '.<br>Leave a blank line between paragraphs. Start lines with <code>- </code> for bullets. Put <code>**</code> around words for <b>bold</b>.</p>' +
+      '</div><div><div class="tiny" id="tTo">Preview</div><div class="tiny" id="tSubjPv" style="font-weight:600;color:var(--ink);margin:2px 0 6px"></div><iframe id="tPv" title="Email preview" style="width:100%;height:460px;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe></div></div>' +
+      '<div class="error" id="tErr"></div>' +
+      '<div class="toolbar" style="margin:14px 0 0;justify-content:space-between;flex-wrap:wrap"><button class="btn ghost sm" id="tReset">Reset to original wording</button><span style="display:flex;gap:8px"><button class="btn ghost" id="tCancel">Cancel</button><button class="btn" id="tSave">Save</button></span></div>');
+    m.querySelector(".vbox").classList.add("wide", "tpl-box");
+    var subj = m.querySelector("#tSubj"), body = m.querySelector("#tBody"), btn = m.querySelector("#tBtn");
+    var fillIn = function (x) { subj.value = x.subject; body.value = x.body; btn.value = x.button || ""; };
+    fillIn(t);
+    var timer = null, seq = 0;
+    var preview = async function () {
+      var my = ++seq;
+      var req = { dry_run: true, type: kind === "earnings" ? "earnings" : "reminders", versions: versions, week: emWeek, recipients: [],
+        template: { kind: kind, subject: subj.value, body: body.value, button: btn.value } };
+      var r = await sb.functions.invoke("send-email", { body: req });
+      if (my !== seq || !m.isConnected) return;
+      var p = r.data && r.data.preview && r.data.preview[0];
+      if (!p) { m.querySelector("#tTo").textContent = "Nobody to preview with right now (no one currently gets this email)."; m.querySelector("#tPv").srcdoc = ""; return; }
+      m.querySelector("#tTo").textContent = "Preview with " + p.email + "'s details";
+      m.querySelector("#tSubjPv").textContent = p.subject;
+      m.querySelector("#tPv").srcdoc = p.html;
+    };
+    var later = function () { clearTimeout(timer); timer = setTimeout(preview, 500); };
+    [subj, body, btn].forEach(function (i) { i.oninput = later; });
+    preview();
+    m.querySelector("#tCancel").onclick = function () { m.remove(); };
+    m.querySelector("#tReset").onclick = function () { if (confirm("Go back to the original wording? Click Save afterwards to keep it.")) { fillIn(def); preview(); } };
+    m.querySelector("#tSave").onclick = async function () {
+      var err = m.querySelector("#tErr"); err.textContent = "";
+      if (!subj.value.trim() || !body.value.trim()) { err.textContent = "The subject and message can't be empty."; return; }
+      if (kind === "steps" && body.value.indexOf("{steps}") < 0 && !confirm("The message doesn't include {steps}, so people won't see which steps they still need to do. Save anyway?")) return;
+      if (kind === "earnings" && body.value.indexOf("{pay_table}") < 0 && body.value.indexOf("{pay}") < 0 && subj.value.indexOf("{pay}") < 0 && !confirm("The email doesn't include {pay_table} or {pay}, so people won't see their pay. Save anyway?")) return;
+      var same = subj.value === def.subject && body.value === def.body && btn.value === (def.button || "");
+      var x = same ? await sb.from("email_templates").delete().eq("kind", kind)
+        : await sb.from("email_templates").upsert({ kind: kind, subject: subj.value.trim(), body: body.value.replace(/\r/g, ""), button: btn.value.trim(), updated_at: new Date().toISOString() });
+      if (x.error) { err.textContent = "Could not save: " + x.error.message; return; }
+      m.remove();
+      if ($("emOk")) $("emOk").textContent = "Saved. New \"" + NAMES[kind] + "\" emails will use this wording.";
     };
   }
 

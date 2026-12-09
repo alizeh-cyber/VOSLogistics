@@ -538,3 +538,9 @@ table.sep tr.vosb td { background:var(--accent-soft); }
 #emBody textarea { width:100%; font:inherit; padding:10px; border:1px solid #cfd4da; border-radius:8px; }
 #emOk:empty, #emErr:empty { display:none; }
 @media (max-width:600px) { .em-row { flex-wrap:wrap; } .em-info { flex-basis:100%; text-align:left; padding-left:26px; } }
+.em-h { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.vbox.tpl-box { max-width:1000px; }
+.tpl-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.tpl-grid textarea { width:100%; font:inherit; font-size:14px; padding:10px; border:1px solid #cfd4da; border-radius:8px; }
+.tpl-grid code { background:var(--soft); border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:11px; }
+@media (max-width:760px) { .tpl-grid { grid-template-columns:1fr; } .tpl-grid iframe { height:360px !important; } }

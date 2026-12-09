@@ -22,48 +22,92 @@ const STEP: Record<string, string> = {
 };
 
 type Row = { email: string; name: string; kind: string; missing?: string[]; [k: string]: any };
+type Tpl = { subject: string; body: string; button: string };
 const money = (n: number) => (n < 0 ? "−" : "") + "$" + Math.abs(Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-function compose(r: Row, extra: any = {}) {
-  const first = esc((r.name || "").trim().split(/\s+/)[0] || "there");
-  const btn = (t: string) => `<p style="margin:22px 0"><a href="${PORTAL}" style="background:#2f5d1e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;display:inline-block">${t}</a></p>`;
-  const wrap = (body: string) => `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;line-height:1.5;color:#14181d;max-width:560px">${body}<p style="color:#5d6670;font-size:13px;margin-top:26px">VOS Logistics · Austin, TX<br>Questions? Just reply to this email.</p></div>`;
-  if (r.kind === "account") {
-    const subject = "Set up your VOS portal account";
-    const html = wrap(`<p>Hi ${first},</p><p>VOS Logistics has an online portal for associates. Set up your account to:</p>
-<ul><li>See your weekly pay, bonuses and rent</li><li>Book battery shifts</li><li>Sign your contractor agreement and W-9</li></ul>
-${btn("Create my account")}
-<p>Please sign up with this email address (<b>${esc(r.email)}</b>). If you'd rather use a different email, use the same phone number we have for you so your pay history links up automatically.</p>`);
-    const text = `Hi ${first},\n\nVOS Logistics has an online portal for associates. Set up your account to see your weekly pay, book battery shifts, and sign your agreement and W-9.\n\nCreate your account: ${PORTAL}\n\nPlease sign up with this email address (${r.email}). If you use a different email, use the same phone number we have for you so your pay history links up.\n\nQuestions? Just reply to this email.\nVOS Logistics`;
-    return { subject, html, text };
-  }
-  if (r.kind === "earnings") {
-    const range = `${day(r.week_start)} – ${day(r.week_end)}`;
-    const line = (k: string, v: string) => `<tr><td style="padding:6px 0;color:#5d6670">${k}</td><td style="padding:6px 0;text-align:right">${v}</td></tr>`;
-    const rows = line("Tasks", String(r.tasks)) + line("Lime pay", money(r.gross)) + line("VOS rent", money(-r.rent)) +
-      (Number(r.bonus) ? line("Bonus", money(r.bonus)) : "") + (Number(r.adjustment) ? line("Adjustment", money(r.adjustment)) : "") +
-      `<tr><td style="padding:10px 0 0;border-top:1px solid #e3e6ea"><b>Your pay</b></td><td style="padding:10px 0 0;border-top:1px solid #e3e6ea;text-align:right"><b>${money(r.pay)}</b></td></tr>`;
-    const subject = `Your VOS pay for ${range}: ${money(r.pay)}`;
-    const html = wrap(`<p>Hi ${first},</p><p>Here's your pay for the week of <b>${range}</b>:</p><table style="width:100%;max-width:360px;border-collapse:collapse;font-size:15px">${rows}</table>` +
-      (r.notes ? `<p style="color:#5d6670;font-size:13px">${esc(r.notes)}</p>` : "") + btn("See all my earnings"));
-    const text = `Hi ${first},\n\nYour pay for ${range}:\nTasks: ${r.tasks}\nLime pay: ${money(r.gross)}\nVOS rent: ${money(-r.rent)}\n` +
-      (Number(r.bonus) ? `Bonus: ${money(r.bonus)}\n` : "") + (Number(r.adjustment) ? `Adjustment: ${money(r.adjustment)}\n` : "") +
-      `Your pay: ${money(r.pay)}\n${r.notes ? r.notes + "\n" : ""}\nSee all your earnings: ${PORTAL}\n\nQuestions? Just reply to this email.\nVOS Logistics`;
-    return { subject, html, text };
-  }
-  if (r.kind === "custom") {
-    const msg = String(extra.message || "").replace(/\{first\}/g, (r.name || "").trim().split(/\s+/)[0] || "there");
-    const html = wrap(`<p>Hi ${first},</p>` + esc(msg).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("") + (extra.link ? btn("Open my portal") : ""));
-    const text = `Hi ${first},\n\n${msg}\n${extra.link ? "\nOpen your portal: " + PORTAL + "\n" : ""}\nQuestions? Just reply to this email.\nVOS Logistics`;
-    return { subject: String(extra.subject || "A message from VOS Logistics"), html, text };
-  }
+// The wording used until an admin saves their own version in the Emails tab.
+export const DEFAULTS: Record<string, Tpl> = {
+  account: {
+    subject: "Set up your VOS portal account",
+    body: "Hi {first},\n\nVOS Logistics has an online portal for associates. Set up your account to:\n\n- See your weekly pay, bonuses and rent\n- Book battery shifts\n- Sign your contractor agreement and W-9\n\n{button}\n\nPlease sign up with this email address (**{email}**). If you'd rather use a different email, use the same phone number we have for you so your pay history links up automatically.",
+    button: "Create my account",
+  },
+  steps: {
+    subject: "Finish setting up your VOS account",
+    body: "Hi {first},\n\nYou're almost done setting up your VOS account. Please sign in and finish:\n\n{steps}\n\n{button}\n\nIt only takes a few minutes. You'll need to finish these before you can book shifts and get paid through the portal.",
+    button: "Open my portal",
+  },
+  earnings: {
+    subject: "Your VOS pay for {week}: {pay}",
+    body: "Hi {first},\n\nHere's your pay for the week of **{week}**:\n\n{pay_table}\n\n{notes}\n\n{button}",
+    button: "See all my earnings",
+  },
+};
+
+const BTN = (t: string) => `<p style="margin:22px 0"><a href="${PORTAL}" style="background:#2f5d1e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;display:inline-block">${esc(t)}</a></p>`;
+const FOOT_HTML = `<p style="color:#5d6670;font-size:13px;margin-top:26px">VOS Logistics · Austin, TX<br>Questions? Just reply to this email.</p>`;
+const FOOT_TEXT = "\n\nQuestions? Just reply to this email.\nVOS Logistics";
+
+function vars(r: Row) {
+  const first = (r.name || "").trim().split(/\s+/)[0] || "there";
+  const v: Record<string, string> = { first, name: (r.name || "").trim() || first, email: r.email };
+  if (r.kind === "earnings") { v.week = `${day(r.week_start)} – ${day(r.week_end)}`; v.pay = money(r.pay); v.tasks = String(r.tasks); v.notes = r.notes || ""; }
+  return v;
+}
+function payRows(r: Row): [string, string][] {
+  const out: [string, string][] = [["Tasks", String(r.tasks)], ["Lime pay", money(r.gross)], ["VOS rent", money(-r.rent)]];
+  if (Number(r.bonus)) out.push(["Bonus", money(r.bonus)]);
+  if (Number(r.adjustment)) out.push(["Adjustment", money(r.adjustment)]);
+  return out;
+}
+
+// Turns the plain-text template into an email. Blank lines split paragraphs, "- " lines become bullets,
+// **text** is bold, and {first}, {email}, {week}, {pay}, {steps}, {pay_table}, {notes}, {button} are filled in.
+export function render(t: Tpl, r: Row) {
+  const v = vars(r);
+  const fill = (s: string, html: boolean) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? (html ? esc(v[k]) : v[k]) : m));
+  const inline = (s: string) => fill(esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"), true);
   const steps = (r.missing || []).map((m) => STEP[m] || m);
-  const subject = "Finish setting up your VOS account";
-  const html = wrap(`<p>Hi ${first},</p><p>You're almost done setting up your VOS account. Please sign in and finish ${steps.length === 1 ? "this step" : "these steps"}:</p>
-<ul>${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>${btn("Open my portal")}<p>It only takes a few minutes. You'll need to finish these before you can book shifts and get paid through the portal.</p>`);
-  const text = `Hi ${first},\n\nYou're almost done setting up your VOS account. Please sign in and finish:\n${steps.map((s) => "- " + s).join("\n")}\n\nOpen your portal: ${PORTAL}\n\nQuestions? Just reply to this email.\nVOS Logistics`;
-  return { subject, html, text };
+  let usedButton = false;
+  const html: string[] = [], text: string[] = [];
+  for (const para of String(t.body || "").replace(/\r/g, "").split(/\n{2,}/)) {
+    const p = para.trim(); if (!p) continue;
+    if (p === "{button}") { if (t.button) { html.push(BTN(t.button)); text.push(`${t.button}: ${PORTAL}`); } usedButton = true; continue; }
+    if (p === "{steps}") { if (steps.length) { html.push("<ul>" + steps.map((x) => `<li>${esc(x)}</li>`).join("") + "</ul>"); text.push(steps.map((x) => "- " + x).join("\n")); } continue; }
+    if (p === "{pay_table}") {
+      if (r.kind === "earnings") {
+        const rows = payRows(r).map(([k, val]) => `<tr><td style="padding:6px 0;color:#5d6670">${k}</td><td style="padding:6px 0;text-align:right">${val}</td></tr>`).join("") +
+          `<tr><td style="padding:10px 0 0;border-top:1px solid #e3e6ea"><b>Your pay</b></td><td style="padding:10px 0 0;border-top:1px solid #e3e6ea;text-align:right"><b>${money(r.pay)}</b></td></tr>`;
+        html.push(`<table style="width:100%;max-width:360px;border-collapse:collapse;font-size:15px">${rows}</table>`);
+        text.push(payRows(r).map(([k, val]) => `${k}: ${val}`).join("\n") + `\nYour pay: ${money(r.pay)}`);
+      }
+      continue;
+    }
+    const lines = p.split("\n");
+    if (lines.every((l) => /^\s*[-•]\s+/.test(l))) {
+      html.push("<ul>" + lines.map((l) => `<li>${inline(l.replace(/^\s*[-•]\s+/, ""))}</li>`).join("") + "</ul>");
+      text.push(lines.map((l) => "- " + fill(l.replace(/^\s*[-•]\s+/, ""), false).replace(/\*\*/g, "")).join("\n"));
+      continue;
+    }
+    const h = inline(p).trim(); if (!h || h === "<b></b>") continue;
+    if (fill(p, false).trim() === "") continue;
+    html.push(`<p${p === "{notes}" ? ' style="color:#5d6670;font-size:13px"' : ""}>${h.replace(/\n/g, "<br>")}</p>`);
+    text.push(fill(p, false).replace(/\*\*/g, ""));
+  }
+  if (!usedButton && t.button) { html.push(BTN(t.button)); text.push(`${t.button}: ${PORTAL}`); }
+  return {
+    subject: fill(t.subject || "", false).replace(/\*\*/g, "").trim() || "A message from VOS Logistics",
+    html: `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;line-height:1.5;color:#14181d;max-width:560px">${html.join("\n")}${FOOT_HTML}</div>`,
+    text: text.join("\n\n") + FOOT_TEXT,
+  };
+}
+
+function compose(r: Row, tpls: Record<string, Tpl>, extra: any = {}) {
+  if (r.kind === "custom") {
+    return render({ subject: String(extra.subject || ""), body: "Hi {first},\n\n" + String(extra.message || "") + (extra.link ? "\n\n{button}" : ""), button: extra.link ? "Open my portal" : "" }, r);
+  }
+  return render(tpls[r.kind] || DEFAULTS[r.kind], r);
 }
 
 Deno.serve(async (req) => {
@@ -76,6 +120,7 @@ Deno.serve(async (req) => {
 
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  if (body.defaults) return json({ defaults: DEFAULTS });
   const type = String(body.type || "reminders");
   let rows: Row[] = [];
   if (type === "reminders") {
@@ -104,7 +149,16 @@ Deno.serve(async (req) => {
       : (chosen.length ? chosen : rows).slice(0, 1);
   }
   const extra = { subject: body.subject, message: body.message, link: body.link !== false };
-  const msgs = chosen.map((r) => ({ r, m: compose(r, extra) }));
+  const tpls: Record<string, Tpl> = { ...DEFAULTS };
+  const saved = await sb.from("email_templates").select("kind,subject,body,button");
+  (saved.data || []).forEach((t: any) => { tpls[t.kind] = { subject: t.subject, body: t.body, button: t.button || "" }; });
+  // The editor previews unsaved wording: { template: {kind, subject, body, button} } (preview only, never sent).
+  if (body.dry_run && body.template && DEFAULTS[body.template.kind]) {
+    const t = body.template; tpls[t.kind] = { subject: String(t.subject || ""), body: String(t.body || ""), button: String(t.button || "") };
+    if (!chosen.length || !chosen.some((r) => r.kind === t.kind)) chosen = rows.filter((r) => r.kind === t.kind).slice(0, 1);
+    chosen = chosen.filter((r) => r.kind === t.kind).slice(0, 1);
+  }
+  const msgs = chosen.map((r) => ({ r, m: compose(r, tpls, extra) }));
   if (body.dry_run) return json({ preview: msgs.map(({ r, m }) => ({ email: r.email, kind: r.kind, subject: m.subject, html: m.html })) });
 
   const key = Deno.env.get("RESEND_API_KEY");
