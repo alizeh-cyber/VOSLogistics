@@ -526,3 +526,15 @@ table.sep tr.vosb td { background:var(--accent-soft); }
 .split-rows em { display:block; font-style:normal; font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
 .split-rows .neg b { color:var(--err); }
 @media (max-width:600px) { .split-rows { grid-template-columns:1fr; } }
+/* Emails tab */
+.em-list { border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.em-row { display:flex; align-items:center; gap:10px; padding:9px 12px; border-top:1px solid var(--line); font-weight:400; margin:0; cursor:pointer; }
+.em-row:first-child { border-top:0; }
+.em-row:hover { background:var(--soft); }
+.em-row input { flex:0 0 auto; margin:0; width:auto; }
+.em-name { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+.em-name .tiny { display:inline; }
+.em-info { flex:0 1 46%; font-size:13px; color:var(--muted); text-align:right; }
+#emBody textarea { width:100%; font:inherit; padding:10px; border:1px solid #cfd4da; border-radius:8px; }
+#emOk:empty, #emErr:empty { display:none; }
+@media (max-width:600px) { .em-row { flex-wrap:wrap; } .em-info { flex-basis:100%; text-align:left; padding-left:26px; } }

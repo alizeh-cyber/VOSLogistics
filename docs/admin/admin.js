@@ -100,7 +100,7 @@
   function draw() {
     var pending = data.assoc.filter(function (a) { return a.status === "pending"; }).length;
     var newApps = data.apps.filter(function (a) { return a.status === "new"; }).length;
-    var tabs = [["apps", "Hiring", newApps], ["roster", "Associates", pending], ["team", "Team list", 0], ["payroll", "Payroll", 0], ["referrals", "Referrals", 0], ["schedule", "Schedule", 0], ["waivers", "Waivers", 0], ["settings", "Shift settings", 0], ["vault", "Security", vaultTodo()]];
+    var tabs = [["apps", "Hiring", newApps], ["roster", "Associates", pending], ["team", "Team list", 0], ["payroll", "Payroll", 0], ["referrals", "Referrals", 0], ["schedule", "Schedule", 0], ["waivers", "Waivers", 0], ["emails", "Emails", 0], ["settings", "Shift settings", 0], ["vault", "Security", vaultTodo()]];
     $("mainTabs").innerHTML = '<div class="navin">' + tabs.map(function (t) {
       return '<button class="atab' + (tab === t[0] ? " on" : "") + '" data-t="' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : "") + ">" + t[1] + (t[2] ? '<span class="count">' + t[2] + "</span>" : "") + "</button>";
     }).join("") + (data.vault ? '<button class="vaultchip' + (VosVault.isUnlocked() ? " open" : "") + '" id="vaultChip" title="Encrypted ID numbers, ID photos and W-9s">' + (VosVault.isUnlocked() ? "🔓 Vault unlocked · Lock" : "🔒 Vault locked") + "</button>" : "") + "</div>";
@@ -113,6 +113,7 @@
       referrals: ["Referrals", "$0.05 off per task ($0.10 on the $0.80 and $1.00 scales) for 3 months once both people reach 200 tasks."],
       schedule: ["Schedule", "Who's signed up for each shift, week by week."],
       waivers: ["Waivers", "Every signed contractor agreement and waiver."],
+      emails: ["Emails", "Send reminders, weekly pay summaries or your own message to associates."],
       settings: ["Shift settings", "Daily shift times, spots per shift and sign-up rules."],
       vault: ["Security", "Extra encryption for driver's license numbers, ID photos and W-9s (SSNs)."]
     };
@@ -123,7 +124,7 @@
     }
     var on = $("mainTabs").querySelector(".atab.on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
     $("mainTabs").querySelectorAll("button").forEach(function (b) { b.onclick = function () { tab = b.dataset.t; try { localStorage.setItem("vosAdminTab", tab); } catch (e) {} draw(); }; });
-    ({ apps: drawApps, roster: drawRoster, team: drawTeam, payroll: drawPayroll, referrals: drawReferrals, schedule: drawSchedule, waivers: drawWaivers, settings: drawSettings, vault: drawVault })[tab]();
+    ({ apps: drawApps, roster: drawRoster, team: drawTeam, payroll: drawPayroll, referrals: drawReferrals, schedule: drawSchedule, waivers: drawWaivers, settings: drawSettings, emails: drawEmails, vault: drawVault })[tab]();
   }
 
   // ---------- Hiring pipeline (job applications) ----------
@@ -1405,6 +1406,134 @@
   }
 
   // ---------- Shift settings ----------
+  // ---------- Emails (reminders, weekly pay, custom messages) ----------
+  var emMode = "reminders", emWeek = null;
+  async function drawEmails() {
+    var v = $("view"), s = data.settings || {};
+    v.innerHTML = '<div class="card"><h2>Email settings</h2><div class="row" style="max-width:620px">' +
+      '<div><label for="emFrom">Sender name</label><input type="text" id="emFrom" maxlength="60" value="' + esc(s.email_from_name || "VOS Logistics") + '"></div>' +
+      '<div><label for="emReply">Replies go to</label><input type="email" id="emReply" maxlength="200" placeholder="you@example.com" value="' + esc(s.email_reply_to || "") + '"></div></div>' +
+      '<p class="small muted" style="margin:6px 0 0">Emails come from team@voslogisticstx.com. When an associate hits Reply, it goes to the address above.</p>' +
+      '<button class="btn ghost sm" style="margin-top:12px" id="emSave">Save</button><span class="small" id="emSaved" style="margin-left:10px"></span></div>' +
+      '<div class="card"><div class="ov-head"><h2 style="margin:0">Send an email</h2><div class="ovseg" role="tablist">' +
+        [["reminders", "Reminders"], ["earnings", "Weekly pay"], ["custom", "Your own message"]].map(function (m) { return '<button data-em="' + m[0] + '"' + (emMode === m[0] ? ' class="on"' : "") + ">" + m[1] + "</button>"; }).join("") +
+      '</div></div><div id="emBody"><p class="muted">Loading…</p></div>' +
+      '<div class="toolbar" style="margin:16px 0 0;flex-wrap:wrap"><button class="btn ghost" id="emPrev">Preview</button><button class="btn ghost" id="emTest">Send a test to me</button><button class="btn" id="emSend">Send</button></div>' +
+      '<div class="error" id="emErr"></div><div class="notice" id="emOk"></div></div>';
+    $("emSave").onclick = async function () {
+      var reply = $("emReply").value.trim();
+      if (reply && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(reply)) { $("emSaved").textContent = "That reply-to email doesn't look right."; return; }
+      var r = await sb.from("portal_settings").update({ email_from_name: $("emFrom").value.trim() || "VOS Logistics", email_reply_to: reply || null, updated_at: new Date().toISOString() }).eq("id", true).select().single();
+      if (r.error) { $("emSaved").textContent = "Could not save: " + r.error.message; return; }
+      data.settings = r.data; $("emSaved").textContent = "Saved.";
+    };
+    v.querySelectorAll("[data-em]").forEach(function (b) { b.onclick = function () { emMode = b.dataset.em; drawEmails(); }; });
+    var box = $("emBody"), rows = [], key = function (r) { return (r.kind || "") + "|" + r.email; };
+    var lastLog = {};
+    var logs = await sb.from("email_log").select("to_email,kind,sent_at").eq("status", "sent").order("sent_at", { ascending: false }).limit(2000);
+    (logs.data || []).forEach(function (l) { var k = l.kind + "|" + l.to_email; if (!lastLog[k]) lastLog[k] = l.sent_at; });
+    var sent = function (kind, email) { var t = lastLog[kind + "|" + email]; return t ? '<span class="badge">Emailed ' + esc(fmtDate(t)) + "</span>" : ""; };
+    var listHtml = function (groups) {
+      return groups.map(function (g) {
+        if (!g.rows.length) return "";
+        return '<h3 class="sep-h">' + esc(g.title) + ' <span class="tiny">(' + g.rows.length + ')</span> <button class="linkbtn tiny" data-all="' + g.id + '">Select all</button> · <button class="linkbtn tiny" data-none="' + g.id + '">None</button></h3>' +
+          '<div class="em-list">' + g.rows.map(function (r) {
+            var i = rows.indexOf(r);
+            return '<label class="em-row"><input type="checkbox" data-i="' + i + '" data-g="' + g.id + '"' + (r._on ? " checked" : "") + '><span class="em-name"><b>' + esc(r.name || r.email) + '</b> <span class="tiny">' + esc(r.email) + "</span></span>" +
+              '<span class="em-info">' + r._info + "</span></label>";
+          }).join("") + "</div>";
+      }).join("") || '<p class="muted">Nobody to email here right now.</p>';
+    };
+    var bindList = function () {
+      box.querySelectorAll("input[data-i]").forEach(function (c) { c.onchange = function () { rows[+c.dataset.i]._on = c.checked; count(); }; });
+      box.querySelectorAll("[data-all],[data-none]").forEach(function (b) { b.onclick = function (e) { e.preventDefault(); var on = !!b.dataset.all, g = b.dataset.all || b.dataset.none;
+        box.querySelectorAll('input[data-g="' + g + '"]').forEach(function (c) { c.checked = on; rows[+c.dataset.i]._on = on; }); count(); }; });
+      count();
+    };
+    var count = function () { var n = rows.filter(function (r) { return r._on; }).length; $("emSend").textContent = n ? "Send to " + n + (n === 1 ? " person" : " people") : "Send"; $("emSend").disabled = !n; };
+    var STEP = { notices: "e-sign & privacy", agreement: "agreement", agreement_update: "updated agreement", w9: "W-9" };
+    var versions = { agreement: VOS.AGREEMENT_VERSION, w9: VOS.W9_REV, esign: VOS_NOTICES.ESIGN_VERSION, privacy: VOS_NOTICES.PRIVACY_VERSION };
+    if (emMode === "reminders") {
+      var r = await sb.rpc("admin_reminder_list", { p_agreement: versions.agreement, p_w9: versions.w9, p_esign: versions.esign, p_privacy: versions.privacy });
+      if (r.error) { box.innerHTML = '<p class="error">Could not load: ' + esc(r.error.message) + "</p>"; return; }
+      rows = (r.data || []).filter(function (x) { return x.kind === "account" || (x.missing || []).length; });
+      rows.forEach(function (x) { x._on = true; x._info = (x.kind === "steps" ? "Needs: " + x.missing.map(function (m) { return STEP[m] || m; }).join(", ") : (x.last_week ? "Last worked " + esc(fmtDate(x.last_week + "T12:00:00")) : "Hasn't worked yet")) + " " + sent(x.kind, x.email); });
+      box.innerHTML = '<p class="small muted">"Create your account" goes to people on the team list who haven\'t signed up. "Finish your steps" lists exactly what each person still needs to do.</p>' +
+        listHtml([{ id: "a", title: "Create your account", rows: rows.filter(function (x) { return x.kind === "account"; }) }, { id: "s", title: "Finish your steps", rows: rows.filter(function (x) { return x.kind === "steps"; }) }]);
+    } else if (emMode === "earnings") {
+      var wk = await sb.from("payroll_weeks").select("week_start,week_end").order("week_start", { ascending: false });
+      var weeks = wk.data || []; if (!weeks.length) { box.innerHTML = '<p class="muted">Upload a Lime weekly report first.</p>'; count(); return; }
+      if (!emWeek || !weeks.some(function (w) { return w.week_start === emWeek; })) emWeek = weeks[0].week_start;
+      var p = await sb.rpc("admin_week_pay", { p_week: emWeek });
+      if (p.error) { box.innerHTML = '<p class="error">Could not load: ' + esc(p.error.message) + "</p>"; return; }
+      rows = (p.data || []).map(function (x) { x.kind = "earnings"; var already = lastLog["earnings " + emWeek + "|" + x.email]; x._on = !already;
+        x._info = x.tasks + " tasks · <b>" + money(x.pay) + "</b>" + (Number(x.bonus) ? " · bonus " + money(x.bonus) : "") + " " + (already ? '<span class="badge">Emailed ' + esc(fmtDate(already)) + "</span>" : ""); return x; });
+      box.innerHTML = '<label for="emWk">Week</label><select id="emWk" style="width:auto">' + weeks.map(function (w) { return '<option value="' + w.week_start + '"' + (w.week_start === emWeek ? " selected" : "") + ">" + weekLabel(w.week_start, w.week_end) + "</option>"; }).join("") + "</select>" +
+        '<p class="small muted">Each person gets their own pay for that week: tasks, Lime pay, rent, any bonus or adjustment, and total. People already emailed for this week are unticked.</p>' +
+        listHtml([{ id: "e", title: "Worked this week", rows: rows }]);
+      $("emWk").onchange = function () { emWeek = this.value; drawEmails(); };
+    } else {
+      var c = await sb.rpc("admin_contacts");
+      if (c.error) { box.innerHTML = '<p class="error">Could not load: ' + esc(c.error.message) + "</p>"; return; }
+      rows = (c.data || []).map(function (x) { x.kind = "custom"; x._on = false; x._info = (x.has_account ? "Has an account" : "No account yet") + (x.last_week ? " · last worked " + esc(fmtDate(x.last_week + "T12:00:00")) : ""); return x; });
+      rows.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+      box.innerHTML = '<label for="emSubj">Subject</label><input type="text" id="emSubj" maxlength="120" placeholder="Schedule change this weekend">' +
+        '<label for="emMsg">Message</label><textarea id="emMsg" rows="6" maxlength="5000" placeholder="Write your message. It starts with &quot;Hi {first name},&quot; automatically."></textarea>' +
+        '<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:8px"><input type="checkbox" id="emLink" checked> Add an "Open my portal" button</label>' +
+        '<p class="small muted" style="margin:10px 0 0">Choose who gets it: <button class="linkbtn" data-pick="all">Everyone</button> · <button class="linkbtn" data-pick="acct">People with an account</button> · <button class="linkbtn" data-pick="recent">Worked in the last 4 weeks</button> · <button class="linkbtn" data-pick="none">Nobody</button></p>' +
+        listHtml([{ id: "c", title: "People", rows: rows }]);
+      var cut = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
+      box.querySelectorAll("[data-pick]").forEach(function (b) { b.onclick = function () { var m = b.dataset.pick;
+        rows.forEach(function (x) { x._on = m === "all" || (m === "acct" && x.has_account) || (m === "recent" && x.last_week && x.last_week >= cut); });
+        box.querySelectorAll("input[data-i]").forEach(function (cb) { cb.checked = rows[+cb.dataset.i]._on; }); count(); }; });
+    }
+    bindList();
+    var payload = function (extra) {
+      var b = { type: emMode, versions: versions, week: emWeek, recipients: rows.filter(function (x) { return x._on; }).map(function (x) { return { email: x.email, kind: x.kind }; }) };
+      if (emMode === "custom") { b.subject = $("emSubj").value.trim(); b.message = $("emMsg").value.trim(); b.link = $("emLink").checked; }
+      return Object.assign(b, extra || {});
+    };
+    var call = async function (body) {
+      var err = $("emErr"), ok = $("emOk"); err.textContent = ""; ok.textContent = "";
+      if (emMode === "custom" && (!body.subject || !body.message)) { err.textContent = "Write a subject and a message first."; return null; }
+      var r = await sb.functions.invoke("send-email", { body: body });
+      if (r.error) {
+        var m = r.error.message; try { var j = await r.error.context.json(); m = j.error || m; } catch (e) {}
+        err.textContent = m === "not_configured" ? "The email service isn't connected yet. Finish the Resend setup, then try again." : "Couldn't send: " + m;
+        return null;
+      }
+      return r.data;
+    };
+    $("emPrev").onclick = async function () {
+      var b = payload({ dry_run: true }); if (!b.recipients.length && emMode !== "reminders") { $("emErr").textContent = "Tick at least one person to preview."; return; }
+      var d = await call(b); if (!d) return;
+      if (!d.preview.length) { $("emErr").textContent = "Tick at least one person to preview."; return; }
+      var i = 0;
+      var m = modal('<h2 id="pvT"></h2><p class="small muted" id="pvTo"></p><iframe id="pvF" title="Email preview" style="width:100%;height:420px;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe>' +
+        '<div class="toolbar" style="margin:12px 0 0;justify-content:space-between"><span><button class="btn ghost sm" id="pvP">‹ Previous</button> <button class="btn ghost sm" id="pvN">Next ›</button></span><button class="btn" id="pvX">Close</button></div>');
+      var show = function () { var p = d.preview[i]; m.querySelector("#pvT").textContent = p.subject; m.querySelector("#pvTo").textContent = "To " + p.email + " · " + (i + 1) + " of " + d.preview.length; m.querySelector("#pvF").srcdoc = p.html; };
+      m.querySelector("#pvP").onclick = function () { i = (i - 1 + d.preview.length) % d.preview.length; show(); };
+      m.querySelector("#pvN").onclick = function () { i = (i + 1) % d.preview.length; show(); };
+      m.querySelector("#pvX").onclick = function () { m.remove(); };
+      show();
+    };
+    $("emTest").onclick = async function () {
+      var me = session && session.user && session.user.email; if (!me) return;
+      this.disabled = true; var d = await call(payload({ test_to: me })); this.disabled = false;
+      if (d) $("emOk").textContent = d.results.length ? "Sent a test to " + me + " (" + d.results.length + " email" + (d.results.length > 1 ? "s" : "") + "). Check your inbox." + (d.results.some(function (x) { return x.status !== "sent"; }) ? " Some failed: " + d.results.map(function (x) { return x.detail; }).join("; ") : "") : "Nothing to send.";
+    };
+    $("emSend").onclick = async function () {
+      var b = payload(); var n = b.recipients.length; if (!n) return;
+      if (!confirm("Send " + (n === 1 ? "this email to 1 person" : "these emails to " + n + " people") + "?")) return;
+      this.disabled = true; var d = await call(b); this.disabled = false;
+      if (!d) return;
+      var bad = d.results.filter(function (x) { return x.status !== "sent"; });
+      if (bad.length) $("emErr").textContent = bad.length + " didn't send: " + bad.map(function (x) { return x.email + " (" + x.detail + ")"; }).join(", ");
+      var good = d.results.length - bad.length;
+      if (good) { $("emOk").textContent = "Sent " + good + " email" + (good > 1 ? "s" : "") + "."; setTimeout(drawEmails, 1500); }
+    };
+  }
+
   function drawSettings() {
     var v = $("view"), s = data.settings;
     v.innerHTML = '<div class="card"><h2>Schedule settings</h2><div class="row" style="max-width:520px">' +
