@@ -695,7 +695,7 @@
     data.people = r.data || [];
     return data.people;
   }
-  function personName(email) { var p = (data.people || []).filter(function (x) { return x.email === email; })[0]; return p ? p.full_name : email; }
+  function personName(email, fallback) { var p = (data.people || []).filter(function (x) { return x.email === email; })[0]; return p ? p.full_name : (email || fallback || ""); }
   function peopleOptions(sel, blank) {
     return (blank ? '<option value="">' + esc(blank) + "</option>" : "") + (data.people || []).map(function (p) {
       return '<option value="' + esc(p.email) + '"' + (p.email === sel ? " selected" : "") + ">" + esc(p.full_name) + " (" + esc(p.email) + ")</option>";
@@ -976,7 +976,7 @@
       '<div class="tablewrap"><table class="pay"><thead><tr><th>Name</th><th>Lime name</th><th class="num">Tasks</th><th class="num">Gross pay</th><th class="num">Rent / task</th><th class="num">Rent total</th><th class="num">Bonus</th><th class="num">Adjustment</th><th class="num">Actual pay</th></tr></thead><tbody>' +
       rows.map(function (e) {
         var why = e.fee_override ? "Set by hand" : (planLabel(e.plan) + (e.referrals ? " − " + e.referrals + " referral" + (e.referrals > 1 ? "s" : "") : ""));
-        return '<tr><td><b>' + esc(personName(e.email)) + '</b>' + (e.manual ? ' <span class="badge">Added by hand</span>' : "") + '</td><td class="small muted">' + esc(e.lime_name) + '</td><td class="num">' + e.tasks + '</td><td class="num">' + money(e.gross) + "</td>" +
+        return '<tr><td><b>' + esc(personName(e.email, e.lime_name)) + '</b>' + (e.manual ? ' <span class="badge">Added by hand</span>' : "") + '</td><td class="small muted">' + esc(e.lime_name) + '</td><td class="num">' + e.tasks + '</td><td class="num">' + money(e.gross) + "</td>" +
           '<td class="num"><input class="paycell" type="number" step="0.01" min="0" data-fee="' + esc(e.lime_name) + '" value="' + Number(e.fee_per_task).toFixed(2) + '"><div class="tiny">' + esc(why) +
           (e.fee_override ? ' · <button class="link tiny" data-auto="' + esc(e.lime_name) + '">use automatic</button>' : "") + "</div></td>" +
           '<td class="num">' + money(e.rent_total) + '</td><td class="num"><input class="paycell" type="number" step="0.01" data-bonus="' + esc(e.lime_name) + '" value="' + Number(e.bonus).toFixed(2) + '">' + (e.bonus_note ? '<div class="tiny">' + esc(e.bonus_note) + "</div>" : "") + "</td>" +
