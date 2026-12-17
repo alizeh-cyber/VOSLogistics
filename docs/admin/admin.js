@@ -637,6 +637,7 @@
     var v = $("view");
     v.innerHTML = '<div class="card"><h2>Pre-approved team list</h2><p class="small muted">When someone signs up with an email on this list, they get this pay plan automatically. Everyone else who signs up gets Scale A. Pay plans are private: each person only ever sees their own.</p>' +
       '<div class="toolbar"><input type="search" id="tq" placeholder="Search name, phone, email…" value="' + esc(teamQ) + '"><span class="muted small" id="tcount"></span></div><div class="tablewrap" id="ttable"></div></div>' +
+      '<div class="card" id="srcCard"><h2>Where people came from</h2><p class="small muted">Set "Came from" for each person in the list above. Tasks, Lime pay and VOS cut are all-time totals from payroll.</p><div class="tablewrap" id="srcTable"><p class="muted">Loading…</p></div></div>' +
       '<div class="card"><h2>Add someone</h2><form id="addInv" novalidate><div class="row"><div><label for="inName">Full name</label><input type="text" id="inName" maxlength="80"></div>' +
       '<div><label for="inEmail">Email</label><input type="email" id="inEmail"></div><div><label for="inPhone">Phone</label><input type="tel" id="inPhone" maxlength="30"></div></div>' +
       '<label for="inPlan">Pay plan</label><select id="inPlan" style="max-width:340px">' + planOptions("scale_100") + "</select>" +
@@ -656,6 +657,36 @@
       await loadAll(); draw();
     };
     teamTable();
+    sb.rpc("admin_team_production").then(function (r) { data.prod = r.data || []; if ($("srcTable")) sourceTable(); });
+  }
+  var SOURCES = ["Indeed", "Craigslist", "Referral", "Jeff's network"];
+  function sourceList() {
+    var all = SOURCES.slice();
+    data.invites.forEach(function (i) { if (i.source && all.indexOf(i.source) < 0) all.push(i.source); });
+    return all;
+  }
+  function sourceOptions(cur) {
+    return '<option value="">Not set</option>' + sourceList().map(function (x) { return '<option' + (x === cur ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + '<option value="__new">+ Other…</option>';
+  }
+  function sourceTable() {
+    var prod = {}, extra = { tasks: 0, gross: 0, cut: 0 };
+    (data.prod || []).forEach(function (p) { if (p.invite_email) prod[p.invite_email] = p; else { extra.tasks += +p.tasks; extra.gross += +p.gross; extra.cut += +p.cut; } });
+    var by = {}, order = sourceList().concat([""]);
+    order.forEach(function (k) { by[k] = { n: 0, tasks: 0, gross: 0, cut: 0 }; });
+    data.invites.forEach(function (i) {
+      var b = by[i.source || ""], p = prod[i.email];
+      b.n++; if (p) { b.tasks += +p.tasks; b.gross += +p.gross; b.cut += +p.cut; }
+    });
+    var T = { n: 0, tasks: 0, gross: 0, cut: 0 }, nf = function (n) { return Number(n).toLocaleString("en-US"); };
+    var line = function (label, b, muted) {
+      T.n += b.n || 0; T.tasks += b.tasks; T.gross += b.gross; T.cut += b.cut;
+      return "<tr" + (muted ? ' class="muted"' : "") + "><td><b>" + esc(label) + "</b>" + (b.n != null ? " (" + b.n + ")" : "") + '</td><td class="num">' + nf(b.tasks) + '</td><td class="num">' + money(b.gross) + '</td><td class="num">' + money(b.cut) + "</td></tr>";
+    };
+    var body = order.filter(function (k) { return k || by[k].n; }).map(function (k) { return line(k || "Not set yet", by[k], !k); }).join("") +
+      (extra.tasks ? line("Not on the team list", { n: null, tasks: extra.tasks, gross: extra.gross, cut: extra.cut }, true) : "");
+    $("srcTable").innerHTML = '<table class="src-tot"><thead><tr><th>Came from (people)</th><th class="num">Tasks</th><th class="num">Lime pay</th><th class="num">VOS cut</th></tr></thead><tbody>' + body +
+      '</tbody><tfoot><tr><th>Total (' + T.n + ')</th><th class="num">' + nf(T.tasks) + '</th><th class="num">' + money(T.gross) + '</th><th class="num">' + money(T.cut) + "</th></tr></tfoot></table>" +
+      (extra.tasks ? '<p class="tiny muted" style="margin-top:6px">"Not on the team list" is payroll work under an email that isn\'t on the team list.</p>' : "");
   }
   function teamTable() {
     var q = teamQ.trim().toLowerCase();
@@ -663,10 +694,11 @@
     var joined = data.invites.filter(function (i) { return i.claimed_by; }).length;
     $("tcount").textContent = data.invites.length + " people · " + joined + " signed up";
     if (!rows.length) { $("ttable").innerHTML = '<p class="muted">Nobody matches.</p>'; return; }
-    $("ttable").innerHTML = "<table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Pay plan</th><th>Portal account</th><th></th></tr></thead><tbody>" +
+    $("ttable").innerHTML = "<table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Pay plan</th><th>Came from</th><th>Portal account</th><th></th></tr></thead><tbody>" +
       rows.map(function (i) {
         return "<tr><td><b>" + esc(i.full_name) + "</b></td><td>" + esc(i.email) + "</td><td>" + esc(i.phone) + "</td>" +
           '<td><select data-inv="' + esc(i.email) + '" style="width:auto">' + planOptions(i.pay_plan) + "</select></td>" +
+          '<td><select data-src="' + esc(i.email) + '" style="width:auto">' + sourceOptions(i.source) + "</select></td>" +
           "<td>" + (i.claimed_by ? '<span class="badge green">Signed up ' + fmtDate(i.claimed_at) + "</span>" : '<span class="badge">Not yet</span>') + "</td>" +
           '<td><button class="btn danger sm" data-del="' + esc(i.email) + '">Remove</button></td></tr>';
       }).join("") + "</tbody></table>";
@@ -677,6 +709,16 @@
         var r = await sb.from("roster_invites").update({ pay_plan: sel.value }).eq("email", inv.email).select().single();
         if (r.error) { alert("Could not change the pay plan."); sel.value = inv.pay_plan; return; }
         await loadAll(); teamTable();
+      };
+    });
+    if ($("srcTable") && data.prod) sourceTable();
+    $("ttable").querySelectorAll("select[data-src]").forEach(function (sel) {
+      sel.onchange = async function () {
+        var inv = data.invites.filter(function (i) { return i.email === sel.dataset.src; })[0], v = sel.value;
+        if (v === "__new") { v = (prompt("Where did " + inv.full_name + " come from? (for example: Facebook, walk-in)") || "").trim().slice(0, 40); if (!v) { sel.value = inv.source || ""; return; } }
+        var r = await sb.from("roster_invites").update({ source: v || null }).eq("email", inv.email).select().single();
+        if (r.error) { alert("Could not save."); sel.value = inv.source || ""; return; }
+        inv.source = v || null; teamTable();
       };
     });
     $("ttable").querySelectorAll("[data-del]").forEach(function (b) {
