@@ -11,7 +11,7 @@
   "@context": "https://schema.org/",
   "@type": "JobPosting",
   "title": "Lime Field Operations Associate (Austin)",
-  "description": "<p>VOS Logistics | $54K–$83K/year on-target (full-time), about $26–$40/hr, paid weekly per task | 20+ hrs/week</p><p>VOS Logistics is Lime’s operations partner in Austin. We keep the city’s e-scooter fleet charged, in good shape, and where riders need it. Lime is the world’s largest shared e-scooter and e-bike company, with over a billion rides across about 230 cities. Lime recently went public, and as it grows, we’re growing with it.</p><p>We’re building a dependable local team and want people who can work hard.</p><p><strong>What you’ll do</strong></p><ul><li>Swap batteries on e-scooters across your assigned zones</li><li>Move scooters to high-demand areas based on rider activity</li><li>Keep the fleet clean, safe, and ready to ride</li><li>Use the Lime ops app to track tasks and report issues</li></ul><p><strong>What we’re looking for</strong></p><ul><li>Reliable truck, van, SUV, or vehicle with a rack or trailer</li><li>A smartphone</li><li>Able to lift 50+ lbs regularly</li><li>Available at least 20 hours per week on a consistent schedule</li><li>Dependable, self-directed, and comfortable working independently</li></ul><p><strong>Compensation</strong></p><p>Independent contractor (1099), paid per completed task, paid weekly. On-target earnings of $54,000–$83,000/year for full-time associates (about $26–$40/hour), with uncapped earning potential.</p><p><strong>What you get</strong></p><ul><li>Paid weekly, per completed task, with no cap on earnings</li><li>Flexible scheduling: you set your weekly hours with us, with a 20-hour minimum</li><li>A steady role with a growing company</li><li>Room to move up as the team expands. Top performers will be first in line for lead and higher-responsibility roles.</li></ul><p>Please note that this role might involve night and early morning shifts.</p>",
+  "description": "<p>VOS Logistics | $54K–$83K/year on-target (full-time), about $26–$40/hr, paid weekly per task | 20+ hrs/week</p><p>VOS Logistics is Lime’s operations partner in Austin. We keep the city’s e-scooter fleet charged, in good shape, and where riders need it. Lime is the world’s largest shared e-scooter and e-bike company, with over a billion rides across about 230 cities. Lime recently went public, and as it grows, we’re growing with it.</p><p>We’re building a dependable local team and want people who can work hard.</p><p><strong>What you’ll do</strong></p><ul><li>Swap batteries on e-scooters across your assigned zones</li><li>Move scooters to high-demand areas based on rider activity</li><li>Keep the fleet clean, safe, and ready to ride</li><li>Use the Lime ops app to track tasks and report issues</li></ul><p><strong>What we’re looking for</strong></p><ul><li>Reliable pickup truck or van</li><li>A smartphone</li><li>Able to lift 50+ lbs regularly</li><li>Available at least 20 hours per week on a consistent schedule</li><li>Dependable, self-directed, and comfortable working independently</li></ul><p><strong>Compensation</strong></p><p>Independent contractor (1099), paid per completed task, paid weekly. On-target earnings of $54,000–$83,000/year for full-time associates (about $26–$40/hour), with uncapped earning potential.</p><p><strong>What you get</strong></p><ul><li>Paid weekly, per completed task, with no cap on earnings</li><li>Flexible scheduling: you set your weekly hours with us, with a 20-hour minimum</li><li>A steady role with a growing company</li><li>Room to move up as the team expands. Top performers will be first in line for lead and higher-responsibility roles.</li></ul><p>Please note that this role might involve night and early morning shifts.</p>",
   "datePosted": "2026-11-20",
   "validThrough": "2027-02-20T23:59:00-06:00",
   "employmentType": "CONTRACTOR",
@@ -145,7 +145,7 @@
   <section>
     <h2>What we’re looking for</h2>
     <ul>
-      <li>Reliable truck, van, SUV, or vehicle with a rack or trailer</li>
+      <li>Reliable pickup truck or van</li>
       <li>A smartphone</li>
       <li>Able to lift 50+ lbs regularly</li>
       <li>Available at least 20 hours per week on a consistent schedule</li>
@@ -215,11 +215,11 @@
         <input type="date" id="startDate" style="max-width:220px">
 
         <h3 class="fs">Vehicle and requirements</h3>
-        <label for="vehicle">What vehicle would you use?</label>
+        <label for="vehicle">What truck or van would you use?</label>
         <select id="vehicle">
           <option value="">Choose one</option>
-          <option>Pickup truck</option><option>Cargo van or minivan</option><option>SUV</option>
-          <option>Car with a rack or trailer</option><option>Other</option><option>I don't have a vehicle</option>
+          <option>Pickup truck</option><option>Cargo van or minivan</option>
+          <option>I don't have a truck or van</option>
         </select>
 
         <label>Do you have a valid driver's license and auto insurance?</label>
@@ -299,7 +299,7 @@ $("applyForm").addEventListener("submit", async e => {
     full_name: v("fullName"), phone: v("phone"), email: v("email"), zip_code: v("zip"),
     hours_per_week: $("hoursWeek").value, days_available: days, preferred_times: times,
     start_date: v("startDate") || null,
-    vehicle_type: vehicle, has_vehicle: !!vehicle && vehicle !== "I don't have a vehicle",
+    vehicle_type: vehicle, has_vehicle: !!vehicle && vehicle !== "I don't have a truck or van",
     has_license_insurance: yes("license"), can_lift_50: yes("lift"), is_18_plus: yes("adult"),
     can_do_20_hours: !!$("hoursWeek").value,
     notes: v("notes") || null, heard_from: $("heard").value || null,
@@ -312,7 +312,7 @@ $("applyForm").addEventListener("submit", async e => {
   if (!days.length) return err.textContent = "Please pick at least one day you can work.";
   if (!times.length) return err.textContent = "Please pick at least one time of day that works.";
   if (!row.start_date) return err.textContent = "Please add your earliest start date.";
-  if (!vehicle) return err.textContent = "Please choose the vehicle you'd use.";
+  if (!vehicle) return err.textContent = "Please choose the truck or van you'd use.";
   if (row.has_license_insurance === null || row.can_lift_50 === null || row.is_18_plus === null) return err.textContent = "Please answer every yes/no question.";
 
   const btn = $("submitBtn"); btn.disabled = true; btn.textContent = "Sending…";
