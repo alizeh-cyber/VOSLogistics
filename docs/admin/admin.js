@@ -420,8 +420,9 @@
       '<div class="toolbar tibtns">' +
         (running ? '<button class="btn ghost sm" data-tistop="' + a.id + '">Stop the AI</button>'
           : a.ti_status === "handoff" || a.ti_status === "stopped" ? '<button class="btn ghost sm" data-tiresume="' + a.id + '">Hand back to the AI</button>'
+          : a.ti_status === "done" ? '<span class="tiny">The AI interview is finished. You can keep texting them yourself above.</span>'
           : '<button class="btn sm" data-tistart="' + a.id + '"' + (a.sms_opted_out || !st.ai || !st.connected ? " disabled" : "") + ">Start AI text interview</button>") +
-        (!running && a.ti_status !== "handoff" && a.ti_status !== "stopped" ? '<button class="btn ghost sm" data-tipractice="' + a.id + '"' + (!st.ai ? " disabled" : "") + ">Practice run (sends nothing)</button>" : "") +
+        (!a.ti_status ? '<button class="btn ghost sm" data-tipractice="' + a.id + '"' + (!st.ai ? " disabled" : "") + ">Practice run (sends nothing)</button>" : "") +
       "</div>" +
       '<div class="tisim" data-simbox="' + a.id + '" hidden><span class="tiny">Practice: type what the applicant might reply. Nothing is texted.</span><div class="hrow" style="gap:8px;margin-top:6px"><input type="text" data-simbody="' + a.id + '" placeholder="e.g. Yes now works!"><button class="btn ghost sm" style="flex:0 0 auto" data-simsend="' + a.id + '">Reply as them</button></div></div>' +
       '<div class="error" data-smserr="' + a.id + '"></div></div>';
