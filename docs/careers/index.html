@@ -251,6 +251,7 @@
           <option>Facebook</option><option>Craigslist</option><option>Friend or referral</option><option>Other</option>
         </select>
 
+        <label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:16px 0 12px;line-height:1.4"><input type="checkbox" id="smsOk" style="margin-top:3px;flex:0 0 auto"><span>Text me about my application, including a short first interview by text (optional). Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. See our <a href="../privacy/#sms" target="_blank" rel="noopener">texting terms</a>.</span></label>
         <p style="font-size:13px;color:var(--muted);margin:0 0 10px">By submitting, you agree that VOS may use your information to review your application and contact you, as described in our <a href="../privacy/" target="_blank" rel="noopener">privacy notice</a>.</p>
         <button type="submit" class="btn primary" id="submitBtn">Submit application</button>
         <div class="error" id="error"></div>
@@ -301,7 +302,8 @@ $("applyForm").addEventListener("submit", async e => {
     vehicle_type: vehicle, has_vehicle: !!vehicle && vehicle !== "I don't have a vehicle",
     has_license_insurance: yes("license"), can_lift_50: yes("lift"), is_18_plus: yes("adult"),
     can_do_20_hours: !!$("hoursWeek").value,
-    notes: v("notes") || null, heard_from: $("heard").value || null
+    notes: v("notes") || null, heard_from: $("heard").value || null,
+    sms_consent: $("smsOk").checked
   };
   if (!row.full_name || !row.phone || !row.email) return err.textContent = "Please add your name, phone and email.";
   if (!/^\S+@\S+\.\S+$/.test(row.email)) return err.textContent = "Please enter a valid email.";

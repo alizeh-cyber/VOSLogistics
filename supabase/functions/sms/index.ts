@@ -1,7 +1,7 @@
-// Admin texting: send a text, start/stop/resume the automatic text interview, practice mode, script.
+// Admin texting: send a text, start/stop/resume the AI text interview, practice mode, settings.
 // Body: { action: "status" | "script" | "send" | "start" | "stop" | "resume" | "simulate_reply" | "mark_read", ... }
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { advance, DEFAULT_SCRIPT, getApp, loadSteps, receive, sendSms, serviceDb, twilioReady } from "../_shared/sms-core.ts";
+import { aiReady, aiTurn, DEFAULT_SCRIPT, getApp, loadSettings, note, receive, sendSms, serviceDb, startInterview, twilioReady } from "../_shared/sms-core.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -25,9 +25,9 @@ Deno.serve(async (req) => {
 
   switch (b.action) {
     case "status":
-      return json({ connected: twilioReady() });
+      return json({ connected: twilioReady(), ai: aiReady() });
     case "script":
-      return json({ defaults: DEFAULT_SCRIPT, steps: await loadSteps(db) });
+      return json({ defaults: DEFAULT_SCRIPT, current: (await loadSettings(db)).script });
   }
 
   const app = b.application_id ? await getApp(db, String(b.application_id)) : null;
@@ -37,7 +37,13 @@ Deno.serve(async (req) => {
   switch (b.action) {
     case "send": {
       const r = await sendSms(db, app, String(b.body || ""), { sentBy: me, simulate });
-      return r.ok ? json({ ok: true }) : json({ error: msg(r.error) }, 400);
+      if (!r.ok) return json({ error: msg(r.error) }, 400);
+      // A person writing in takes over from the AI.
+      if (app.ti_status === "running") {
+        await db.from("job_applications").update({ ti_status: "stopped" }).eq("id", app.id);
+        await note(db, app.id, "You took over the text interview from the AI");
+      }
+      return json({ ok: true });
     }
     case "start": {
       const { data: a } = await db.from("job_applications").select("sms_consent").eq("id", app.id).single();
@@ -46,25 +52,27 @@ Deno.serve(async (req) => {
         await db.from("job_applications").update({ sms_consent: true, sms_consent_at: new Date().toISOString(), sms_consent_source: "confirmed by admin" }).eq("id", app.id);
       }
       if (app.ti_status === "running") return json({ error: "The text interview is already running." }, 409);
-      await db.from("job_applications").update({ ti_status: "running", ti_step: null }).eq("id", app.id);
-      await db.from("application_events").insert({ application_id: app.id, kind: "note", note: simulate ? "Started a practice text interview (nothing was sent)" : "Started the text interview" });
-      const r = await advance(db, app.id, simulate);
+      if (!aiReady()) return json({ error: "The AI isn't connected yet. Add the Anthropic API key first." }, 409);
+      await note(db, app.id, simulate ? "Started a practice text interview (nothing was sent)" : "Started the AI text interview");
+      const r = await startInterview(db, app.id, simulate);
       return r.ok ? json({ ok: true }) : json({ error: msg(r.error) }, 400);
     }
     case "stop":
       await db.from("job_applications").update({ ti_status: "stopped" }).eq("id", app.id);
-      await db.from("application_events").insert({ application_id: app.id, kind: "note", note: "Stopped the text interview" });
+      await note(db, app.id, "Stopped the AI text interview");
       return json({ ok: true });
     case "resume": {
-      // Sends the question they were on again, then carries on as replies come in.
-      const back = app.ti_step == null || app.ti_step <= 0 ? null : app.ti_step - 1;
-      await db.from("job_applications").update({ ti_status: "running", ti_step: back }).eq("id", app.id);
-      const r = await advance(db, app.id, simulate);
-      return r.ok ? json({ ok: true }) : json({ error: msg(r.error) }, 400);
+      // The AI carries on; if their latest text hasn't been answered yet, it answers now.
+      if (!aiReady()) return json({ error: "The AI isn't connected yet. Add the Anthropic API key first." }, 409);
+      await db.from("job_applications").update({ ti_status: "running", ti_handoff_reason: null }).eq("id", app.id);
+      await note(db, app.id, "Handed the text interview back to the AI");
+      const r = await aiTurn(db, app.id, simulate);
+      return r.ok ? json({ ok: true, status: r.status }) : json({ error: msg(r.error) }, 400);
     }
     case "simulate_reply": {
       const r = await receive(db, app.phone, String(b.body || ""), null, true, app.id);
-      return json({ ok: true, ...r });
+      if (r.later) await r.later();
+      return json({ ok: true });
     }
     case "mark_read":
       await db.from("sms_messages").update({ read_at: new Date().toISOString() }).eq("application_id", app.id).eq("direction", "in").is("read_at", null);

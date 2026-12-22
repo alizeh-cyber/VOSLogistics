@@ -19,7 +19,13 @@ Deno.serve(async (req) => {
     return new Response("ok");
   }
   try {
-    await receive(db, params.get("From") || "", params.get("Body") || "", params.get("MessageSid"));
+    const r = await receive(db, params.get("From") || "", params.get("Body") || "", params.get("MessageSid"));
+    // Answer Twilio right away; the AI reply is written in the background.
+    if (r.later) {
+      const job = r.later().catch((e) => console.error("ai turn failed", e));
+      const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+      if (rt) rt.waitUntil(job); else await job;
+    }
   } catch (e) {
     console.error("receive failed", e);
     return new Response("error", { status: 500 });
