@@ -552,24 +552,3 @@ table.em-log td { font-size:13px; }
   table.em-log tr { border-top:1px solid var(--line); padding:8px 0; }
   table.em-log td { border:0; padding:1px 0; }
 }
-/* Texts (AI text interview) */
-.texts { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
-.texthead { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
-.tibadge { display:inline-block; font-size:.72rem; font-weight:600; padding:2px 8px; border-radius:999px; background:var(--soft); border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
-.tibadge.ok { background:var(--accent-soft); border-color:#cfe0c4; color:var(--accent); }
-.tibadge.warn { background:#fff4e5; border-color:#f3d3a3; color:#8a4b00; }
-.tibadge.new { background:#e8f0fe; border-color:#c3d6fb; color:#1a4fb3; }
-.tiwarn { background:var(--soft); border-radius:6px; padding:6px 10px; margin:4px 0 8px; }
-.tiwhy { background:#fff4e5; border-radius:6px; padding:6px 10px; margin:4px 0 8px; }
-.tisum { background:var(--accent-soft); border:1px solid #cfe0c4; border-radius:8px; padding:8px 12px; margin:6px 0 10px; }
-.tisum .kv { margin:0; }
-.thread { max-height:340px; overflow-y:auto; background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:8px; }
-.bub { max-width:82%; padding:8px 11px; border-radius:12px; font-size:.92rem; line-height:1.35; white-space:pre-wrap; word-break:break-word; }
-.bub .tiny { margin-top:3px; opacity:.75; }
-.bub.in { align-self:flex-start; background:#fff; border:1px solid var(--line); }
-.bub.out { align-self:flex-end; background:var(--accent); color:#fff; }
-.bub.out .tiny { color:#e8f0e3; }
-.bub.out.ai { background:#3f6f2c; }
-.tibtns { margin:8px 0 0; }
-.tisim { margin-top:8px; padding:8px 10px; border:1px dashed var(--line); border-radius:8px; }
-.texts textarea { min-height:44px; }

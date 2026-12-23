@@ -258,8 +258,6 @@
     var pr = await sb.rpc("admin_applicant_progress");
     if (mine !== appsSeq || tab !== "apps") return; // a newer load has started; don't overwrite it
     data.progress = {}; (pr.data || []).forEach(function (x) { data.progress[x.application_id] = x; });
-    await loadSmsCounts();
-    if (mine !== appsSeq || tab !== "apps") return;
     var now = Date.now();
     var cnt = function (f) { return data.apps.filter(f).length; };
     var due = cnt(function (a) { return OPEN_STAGES.indexOf(a.status) >= 0 && a.next_step_at && new Date(a.next_step_at).getTime() < now + 864e5; });
@@ -271,9 +269,9 @@
         return '<button class="pstage' + (appF === c[0] ? " on" : "") + (c[0] === "due" && c[2] ? " warn" : "") + '" data-f="' + c[0] + '">' + esc(c[1]) + " <b>" + c[2] + "</b></button>";
       }).join("") + "</div>" +
       '<div class="toolbar"><input type="search" id="aq" placeholder="Search name, phone, email, ZIP…" value="' + esc(appQ) + '"><span class="muted small" id="acount"></span></div><div id="alist"></div>' +
-      '</div><aside class="hireside">' + guideHtml() + tiSettingsHtml() + "</aside></div>";
+      '</div><aside class="hireside">' + guideHtml() + "</aside></div>";
     v.querySelectorAll(".pstage").forEach(function (b) { b.onclick = function () { appF = b.dataset.f; drawApps(); }; });
-    bindCalendar(); bindGuide(); bindTiSettings();
+    bindCalendar(); bindGuide();
     $("aq").oninput = function () { appQ = this.value; listApps(); };
     listApps();
   }
@@ -306,7 +304,7 @@
     $("alist").innerHTML = rows.map(function (a) {
       var overdue = a.next_step_at && new Date(a.next_step_at).getTime() < now && OPEN_STAGES.indexOf(a.status) >= 0;
       var nxt = a.next_step || a.next_step_at ? '<span class="nextstep' + (overdue ? " late" : "") + '">' + (overdue ? "Overdue: " : (a.next_step_type === "interview" ? "Interview: " : a.next_step_type === "training" ? "Training: " : "Next: ")) + esc(a.next_step || "Follow up") + (a.next_step_at ? " · " + esc(fmtWhen(a.next_step_at)) : "") + "</span>" : "";
-      return '<details class="app" data-id="' + a.id + '"' + (appOpen[a.id] ? " open" : "") + '><summary><span class="who2"><b>' + esc(a.full_name) + '</b> <span class="muted small">· ' + esc(a.phone) + " · applied " + fmtDate(a.applied_at) + "</span>" + (nxt ? "<br>" + nxt : "") + smsBadge(a) + "</span>" + badge(APP_STATUS, a.status) + "</summary>" +
+      return '<details class="app" data-id="' + a.id + '"' + (appOpen[a.id] ? " open" : "") + '><summary><span class="who2"><b>' + esc(a.full_name) + '</b> <span class="muted small">· ' + esc(a.phone) + " · applied " + fmtDate(a.applied_at) + "</span>" + (nxt ? "<br>" + nxt : "") + "</span>" + badge(APP_STATUS, a.status) + "</summary>" +
         '<div class="appbody"><div class="stagebar">' + STAGES.slice(0, 9).map(function (st, i) { var cur = stageIdx(a.status); return '<span class="sb' + (i < cur && cur < 9 ? " done" : "") + (i === cur ? " cur" : "") + '" title="' + st[1] + '"></span>'; }).join("") + "</div>" +
         '<div class="grid2" style="margin-top:12px"><div>' +
           '<label style="margin-top:0">Stage</label><div class="hrow" style="gap:8px;align-items:center"><select data-stage="' + a.id + '">' + STAGES.map(function (st) { return '<option value="' + st[0] + '"' + (a.status === st[0] ? " selected" : "") + ">" + st[1] + "</option>"; }).join("") + "</select>" +
@@ -322,7 +320,7 @@
         "</div><div>" +
           '<label style="margin-top:0">Notes & history</label><div class="hrow" style="gap:8px"><input type="text" data-note="' + a.id + '" placeholder="Add a note (e.g. Left voicemail)"><button class="btn ghost sm" style="flex:0 0 auto" data-addnote="' + a.id + '">Add</button></div>' +
           '<div class="timeline" id="tl-' + a.id + '"><p class="tiny">Loading…</p></div>' +
-        "</div></div>" + textsPanel(a) +
+        "</div></div>" +
         '<details class="answers"><summary>Application answers</summary><dl class="kv" style="margin-top:10px"><dt>Email</dt><dd>' + esc(a.email) + "</dd><dt>Phone</dt><dd>" + esc(a.phone) + "</dd><dt>Home ZIP</dt><dd>" + esc(a.zip_code || "—") + "</dd>" +
         "<dt>Hours per week</dt><dd>" + esc(a.hours_per_week || a.max_hours || "—") + "</dd><dt>Days</dt><dd>" + esc(list(a.days_available)) + "</dd>" +
         "<dt>Times</dt><dd>" + esc(list(a.preferred_times)) + "</dd><dt>Earliest start</dt><dd>" + esc(a.start_date || "—") + "</dd>" +
@@ -333,10 +331,9 @@
     }).join("");
     var L = $("alist");
     L.querySelectorAll("details.app").forEach(function (d) {
-      if (d.open) { loadTimeline(d.dataset.id); loadThread(d.dataset.id); }
-      d.addEventListener("toggle", function () { appOpen[d.dataset.id] = d.open; if (d.open) { loadTimeline(d.dataset.id); loadThread(d.dataset.id); } });
+      if (d.open) loadTimeline(d.dataset.id);
+      d.addEventListener("toggle", function () { appOpen[d.dataset.id] = d.open; if (d.open) loadTimeline(d.dataset.id); });
     });
-    bindTexts(L);
     async function upd(id, fields) {
       var r = await sb.from("job_applications").update(fields).eq("id", id).select().single();
       if (r.error) { alert("Could not save: " + r.error.message); return null; }
@@ -381,160 +378,6 @@
       await sb.from("application_events").insert({ application_id: a.id, kind: "note", note: "Added to team list (" + planLabel(plan) + ")" });
       await loadAll(); appOpen[a.id] = true; drawApps();
     }; });
-  }
-  // ---------- Texts (AI text interview) ----------
-  var TI = { running: ["AI is interviewing", "ok"], handoff: ["Needs you", "warn"], done: ["AI interview finished", "ok"], stopped: ["AI stopped", ""] };
-  async function loadSmsCounts() {
-    data.sms = {};
-    var r = await sb.from("sms_messages").select("application_id, direction, read_at").not("application_id", "is", null);
-    (r.data || []).forEach(function (m) {
-      var c = data.sms[m.application_id] = data.sms[m.application_id] || { n: 0, unread: 0 };
-      c.n++; if (m.direction === "in" && !m.read_at) c.unread++;
-    });
-    if (!data.smsStatus) {
-      var st = await sb.functions.invoke("sms", { body: { action: "status" } });
-      data.smsStatus = st.data || { connected: false, ai: false };
-    }
-  }
-  function smsBadge(a) {
-    var c = (data.sms || {})[a.id] || {}, out = "";
-    if (a.ti_status === "handoff") out += ' <span class="tibadge warn">Texts: needs you</span>';
-    else if (a.ti_status === "running") out += ' <span class="tibadge ok">AI texting</span>';
-    if (c.unread) out += ' <span class="tibadge new">' + c.unread + " new text" + (c.unread > 1 ? "s" : "") + "</span>";
-    return out ? "<br>" + out : "";
-  }
-  function textsPanel(a) {
-    var st = data.smsStatus || {}, ti = TI[a.ti_status], sum = a.ti_summary;
-    var fitTxt = { strong: "Strong", possible: "Possible", concerns: "Some concerns", unclear: "Unclear yet" };
-    var warn = !st.ai ? "The AI isn't connected yet (needs the Anthropic key). Nothing can run until it is." :
-      !st.connected ? "Texting isn't connected yet, so only <b>practice runs</b> work: nothing is sent to anyone." : "";
-    var running = a.ti_status === "running";
-    return '<div class="texts" data-tid="' + a.id + '"><div class="texthead"><b>Texts</b>' + (ti ? ' <span class="tibadge ' + ti[1] + '">' + ti[0] + "</span>" : "") +
-      (a.sms_opted_out ? ' <span class="tibadge warn">Replied STOP: can\'t text</span>' : "") + "</div>" +
-      (a.ti_status === "handoff" && a.ti_handoff_reason ? '<p class="small tiwhy"><b>Why:</b> ' + esc(a.ti_handoff_reason) + " Reply below, or hand it back to the AI.</p>" : "") +
-      (warn ? '<p class="tiny tiwarn">' + warn + "</p>" : "") +
-      (sum ? '<div class="tisum"><div class="tiny" style="margin-bottom:4px"><b>AI summary for you</b> (never sent to them)' + (sum.fit ? " · Fit: <b>" + esc(fitTxt[sum.fit] || sum.fit) + "</b>" : "") + '</div><dl class="kv">' +
-        "<dt>Must-haves</dt><dd>" + esc(sum.must_haves || "—") + "</dd><dt>Availability</dt><dd>" + esc(sum.availability || "—") + "</dd><dt>Notes</dt><dd>" + esc(sum.notes || "—") + "</dd></dl></div>" : "") +
-      '<div class="thread" id="th-' + a.id + '"><p class="tiny">Loading…</p></div>' +
-      '<div class="hrow" style="gap:8px;margin-top:8px"><textarea rows="2" data-smsbody="' + a.id + '" placeholder="' + (running ? "Typing here takes over from the AI" : "Write a text") + '"' + (a.sms_opted_out ? " disabled" : "") + '></textarea><button class="btn sm" style="flex:0 0 auto" data-smssend="' + a.id + '"' + (a.sms_opted_out ? " disabled" : "") + ">Send</button></div>" +
-      '<div class="toolbar tibtns">' +
-        (running ? '<button class="btn ghost sm" data-tistop="' + a.id + '">Stop the AI</button>'
-          : a.ti_status === "handoff" || a.ti_status === "stopped" ? '<button class="btn ghost sm" data-tiresume="' + a.id + '">Hand back to the AI</button>'
-          : a.ti_status === "done" ? '<span class="tiny">The AI interview is finished. You can keep texting them yourself above.</span>'
-          : '<button class="btn sm" data-tistart="' + a.id + '"' + (a.sms_opted_out || !st.ai || !st.connected ? " disabled" : "") + ">Start AI text interview</button>") +
-        (!a.ti_status ? '<button class="btn ghost sm" data-tipractice="' + a.id + '"' + (!st.ai ? " disabled" : "") + ">Practice run (sends nothing)</button>" : "") +
-      "</div>" +
-      '<div class="tisim" data-simbox="' + a.id + '" hidden><span class="tiny">Practice: type what the applicant might reply. Nothing is texted.</span><div class="hrow" style="gap:8px;margin-top:6px"><input type="text" data-simbody="' + a.id + '" placeholder="e.g. Yes now works!"><button class="btn ghost sm" style="flex:0 0 auto" data-simsend="' + a.id + '">Reply as them</button></div></div>' +
-      '<div class="error" data-smserr="' + a.id + '"></div></div>';
-  }
-  function tiSettingsHtml() {
-    var t = (data.settings && data.settings.text_interview) || {};
-    return '<details class="card guide" id="tiSet"><summary><b>AI text interview settings</b></summary>' +
-      '<p class="small muted">The AI sends this first text, then reads each reply and writes the next one. It asks your interview questions (above), checks the must-haves, answers questions from the job details, and writes a summary on the applicant\'s card. It never hires or turns anyone down, and if someone asks whether they\'re texting a bot, it says it\'s AI-assisted and offers a person.</p>' +
-      '<label>First text</label><textarea rows="5" id="tiIntro" placeholder="Leave empty to use the standard text"></textarea><p class="tiny">{first} becomes their first name. Keep “VOS Logistics” and “Reply STOP to opt out”: phone carriers require them.</p>' +
-      '<label>Extra instructions for the AI (optional)</label><textarea rows="3" id="tiNotes" placeholder="e.g. Mention we\'re hiring most for early-morning shifts."></textarea>' +
-      '<div class="hrow" style="margin-top:8px"><span class="small" id="tiMsg"></span><button class="btn sm" style="flex:0 0 auto" id="tiSave">Save</button></div></details>';
-  }
-  async function bindTiSettings() {
-    var box = $("tiSet"); if (!box) return;
-    var t = (data.settings && data.settings.text_interview) || {};
-    $("tiNotes").value = t.ai_notes || "";
-    box.addEventListener("toggle", async function () {
-      if (!box.open || $("tiIntro").value) return;
-      var r = await sb.functions.invoke("sms", { body: { action: "script" } });
-      if (r.data) $("tiIntro").value = (t.intro || r.data.defaults.intro);
-    });
-    $("tiSave").onclick = async function () {
-      var intro = $("tiIntro").value.trim(), m = $("tiMsg");
-      if (intro && (!/VOS/i.test(intro) || !/STOP/.test(intro))) { m.textContent = "Please keep “VOS” and “Reply STOP to opt out” in the first text."; return; }
-      var r = await sb.from("portal_settings").update({ text_interview: { intro: intro || undefined, ai_notes: $("tiNotes").value.trim() }, updated_at: new Date().toISOString() }).eq("id", true).select().single();
-      if (r.error) { m.textContent = "Could not save: " + r.error.message; return; }
-      data.settings = r.data; m.textContent = "Saved ✓";
-    };
-  }
-  var threadTimers = {}, practice = {};
-  async function loadThread(id) {
-    var box = $("th-" + id); if (!box) return;
-    var r = await sb.from("sms_messages").select("*").eq("application_id", id).order("created_at");
-    var ms = r.data || [];
-    if (ms.some(function (m) { return m.status === "simulated"; })) practice[id] = true;
-    var sim = document.querySelector('[data-simbox="' + id + '"]'), a = data.apps.filter(function (x) { return x.id === id; })[0];
-    if (sim) sim.hidden = !(practice[id] && a && a.ti_status === "running");
-    box.innerHTML = ms.length ? ms.map(function (m) {
-      var who = m.direction === "in" ? "Them" : m.auto ? "AI" : "You";
-      var st = m.status === "simulated" ? "practice" : m.error ? "not delivered" : m.direction === "out" && m.status && m.status !== "delivered" ? m.status : "";
-      return '<div class="bub ' + m.direction + (m.auto ? " ai" : "") + '"><div>' + esc(m.body) + '</div><div class="tiny">' + who + " · " + esc(fmtDateTime(m.created_at)) + (st ? " · " + esc(st) : "") + (m.error ? ' <span title="' + esc(m.error) + '">ⓘ</span>' : "") + "</div></div>";
-    }).join("") : '<p class="tiny">No texts yet.</p>';
-    box.scrollTop = box.scrollHeight;
-    if (ms.some(function (m) { return m.direction === "in" && !m.read_at; })) {
-      await sb.functions.invoke("sms", { body: { action: "mark_read", application_id: id } });
-      if (data.sms && data.sms[id]) data.sms[id].unread = 0;
-    }
-    clearTimeout(threadTimers[id]);
-    threadTimers[id] = setTimeout(async function () {
-      var d = document.querySelector('details.app[data-id="' + id + '"]');
-      if (!d || !d.open || tab !== "apps") return;
-      var before = a && a.ti_status, n = ms.length;
-      var cur = await sb.from("job_applications").select("*").eq("id", id).single();
-      var c2 = await sb.from("sms_messages").select("id", { count: "exact", head: true }).eq("application_id", id);
-      if (cur.data && (cur.data.ti_status !== before || (c2.count || 0) !== n)) { data.apps = data.apps.map(function (x) { return x.id === id ? cur.data : x; }); appOpen[id] = true; drawApps(); }
-      else loadThread(id);
-    }, 12000);
-  }
-  function bindTexts(L) {
-    var err = function (id, m) { var e = L.querySelector('[data-smserr="' + id + '"]'); if (e) e.textContent = m || ""; };
-    var call = async function (id, body, btn) {
-      err(id, ""); if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = "Working…"; }
-      var r = await sb.functions.invoke("sms", { body: Object.assign({ application_id: id }, body) });
-      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t; }
-      if (r.error) { var m = r.error.message; try { var j = await r.error.context.json(); m = j.error || m; } catch (e) {} return { error: m }; }
-      return r.data || {};
-    };
-    var refresh = async function (id) {
-      var cur = await sb.from("job_applications").select("*").eq("id", id).single();
-      if (cur.data) data.apps = data.apps.map(function (x) { return x.id === id ? cur.data : x; });
-      appOpen[id] = true; await drawApps();
-    };
-    L.querySelectorAll("[data-smssend]").forEach(function (b) { b.onclick = async function () {
-      var id = b.dataset.smssend, t = L.querySelector('[data-smsbody="' + id + '"]'), a = data.apps.filter(function (x) { return x.id === id; })[0];
-      if (!t.value.trim()) return;
-      var res = await call(id, { action: "send", body: t.value, simulate: !!practice[id] }, b);
-      if (res.error) { err(id, res.error); return; }
-      t.value = ""; if (a.ti_status === "running") refresh(id); else loadThread(id);
-    }; });
-    var start = async function (b, sim) {
-      var id = b.dataset.tistart || b.dataset.tipractice, a = data.apps.filter(function (x) { return x.id === id; })[0];
-      var body = { action: "start", simulate: sim };
-      if (!a.sms_consent && !sim) {
-        if (!confirm(a.full_name + " didn't tick the box agreeing to texts on the job page.\n\nOnly start if they've told you (by phone, email or in person) that texting them is OK. Has " + a.full_name.split(" ")[0] + " agreed to get texts from VOS?")) return;
-        body.consent_confirmed = true;
-      }
-      if (sim) body.consent_confirmed = true;
-      if (!sim && !confirm("Text " + a.full_name + " at " + a.phone + " now? The AI will run the first interview and reply to them automatically.")) return;
-      var res = await call(id, body, b);
-      if (res.error) { err(id, res.error === "needs_consent" ? "They need to agree to texts first." : res.error); return; }
-      practice[id] = sim; refresh(id);
-    };
-    L.querySelectorAll("[data-tistart]").forEach(function (b) { b.onclick = function () { start(b, false); }; });
-    L.querySelectorAll("[data-tipractice]").forEach(function (b) { b.onclick = function () { start(b, true); }; });
-    L.querySelectorAll("[data-tistop]").forEach(function (b) { b.onclick = async function () {
-      var res = await call(b.dataset.tistop, { action: "stop" }, b); if (res.error) err(b.dataset.tistop, res.error); else refresh(b.dataset.tistop);
-    }; });
-    L.querySelectorAll("[data-tiresume]").forEach(function (b) { b.onclick = async function () {
-      var id = b.dataset.tiresume;
-      var res = await call(id, { action: "resume", simulate: !!practice[id] }, b); if (res.error) err(id, res.error); else refresh(id);
-    }; });
-    L.querySelectorAll("[data-simsend]").forEach(function (b) {
-      var id = b.dataset.simsend, inp = L.querySelector('[data-simbody="' + id + '"]');
-      var go = async function () {
-        if (!inp.value.trim()) return;
-        var box = $("th-" + id); if (box) box.insertAdjacentHTML("beforeend", '<div class="bub in"><div>' + esc(inp.value) + '</div><div class="tiny">Them · practice</div></div><p class="tiny" id="typing-' + id + '">The AI is writing…</p>');
-        var res = await call(id, { action: "simulate_reply", body: inp.value }, b);
-        if (res.error) { err(id, res.error); return; }
-        inp.value = ""; refresh(id);
-      };
-      b.onclick = go; inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } };
-    });
   }
   async function loadTimeline(id) {
     var box = $("tl-" + id); if (!box) return;
