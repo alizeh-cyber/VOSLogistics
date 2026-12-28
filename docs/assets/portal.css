@@ -553,3 +553,13 @@ table.em-log td { font-size:13px; }
   table.em-log tr { border-top:1px solid var(--line); padding:8px 0; }
   table.em-log td { border:0; padding:1px 0; }
 }
+
+/* ===== Team table (one row per person, details open underneath) ===== */
+.teamtbl td { vertical-align:middle; }
+.teamtbl select { width:auto; max-width:200px; padding-top:6px; padding-bottom:6px; }
+.teamtbl .tname { text-align:left; color:inherit; text-decoration:none; }
+.teamtbl .ttags { white-space:normal; }
+.teamtbl .ttags .badge { margin:2px 4px 2px 0; }
+.teamtbl tr.tperson.open > td { background:var(--accent-soft); }
+.teamtbl tr.tdetail > td { background:#fafbfc; padding:0 8px; }
+.teamtbl .rbody { padding:6px 4px 16px; }

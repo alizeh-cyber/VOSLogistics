@@ -507,10 +507,8 @@
     }).map(function (i) { return { inv: i, full_name: i.full_name }; }));
     rows.sort(function (a, b) { return a.full_name.localeCompare(b.full_name); });
     if (!rows.length) { $("rtable").innerHTML = '<p class="muted" style="padding:14px 2px">' + (counts.all ? "Nobody matches." : "Nobody on the team yet.") + "</p>"; return; }
-    var letter = "", html = "";
+    var html = "";
     rows.forEach(function (a) {
-      var L = (a.full_name.trim()[0] || "#").toUpperCase();
-      if (L !== letter) { letter = L; html += '<div class="rletter">' + esc(L) + "</div>"; }
       if (a.inv) { html += listOnlyCard(a.inv); return; }
       var w = waiverFor(a.user_id), st = rosterState(a), m = data.matches[a.user_id] || {};
       var invs = data.invites.filter(function (i) { return i.claimed_by === a.user_id; }).sort(function (x, y) { return String(x.claimed_at).localeCompare(String(y.claimed_at)); });
@@ -518,17 +516,18 @@
       var login = (m.login_email || a.email || "").toLowerCase();
       var tags = (st === "active" ? '<span class="badge green">Agreement signed</span>' : st === "needs" ? '<span class="badge amber">' + (w ? "Needs to re-sign" : "Needs to sign") + "</span>" : '<span class="badge red">Access removed</span>') +
         (st === "active" && !data.w9[a.user_id] ? '<span class="badge amber">W-9 missing</span>' : st === "active" && data.w9[a.user_id].form_rev !== VOS.W9_REV ? '<span class="badge amber">W-9 outdated</span>' : "") +
-        '<span class="badge">' + esc(planLabel(a.pay_plan)) + "</span>" + (isAdm(a) ? '<span class="badge blue">Admin</span>' : "");
+        (isAdm(a) ? '<span class="badge blue">Admin</span>' : "");
       var act = rosterAct ? { up: rosterAct.up[a.user_id] || 0, tasks: rosterAct.tasks[login] || 0, last: rosterAct.lastWeek[login] } : null;
-      html += '<details class="rperson" data-uid="' + a.user_id + '"' + (rosterOpen[a.user_id] ? " open" : "") + ">" +
-        '<summary><span class="avatar ' + st + '">' + esc(initials(a.full_name)) + '</span><span class="rwho"><b>' + esc(a.full_name) + '</b><span class="rsub">' + esc(a.phone || "No phone") + " · " + esc(a.email || login) + '</span></span><span class="rtags">' + tags + "</span></summary>" +
+      html += teamRow(a.user_id, a.full_name, a.email || login, a.phone,
+          '<select data-plan="' + a.user_id + '" title="' + esc(planTiers(a.pay_plan)) + '">' + planOptions(a.pay_plan) + "</select>",
+          src !== null ? '<select data-src="' + esc(invs[0].email) + '" data-srcuid="' + a.user_id + '">' + sourceOptions(src) + "</select>" : '<span class="tiny muted">—</span>',
+          tags) +
         '<div class="rbody">' +
           '<div class="rsec"><h4>Contact</h4><div class="toolbar" style="margin:0">' +
             (a.phone ? '<a class="btn ghost sm" href="tel:' + esc(a.phone) + '">Call ' + esc(a.phone) + '</a><a class="btn ghost sm" href="sms:' + esc(a.phone) + '">Text</a>' : "") +
             (a.email ? '<a class="btn ghost sm" href="mailto:' + esc(a.email) + '">Email</a>' : "") + "</div>" +
             '<p class="tiny" style="margin-top:6px">Logs in with ' + esc(login) + " · joined " + fmtDate(a.created_at) + "</p></div>" +
-          '<div class="rsec"><h4>Pay plan</h4><select data-plan="' + a.user_id + '" style="max-width:320px">' + planOptions(a.pay_plan) + '</select><p class="tiny" style="margin-top:6px">' + esc(planTiers(a.pay_plan)) + "</p>" +
-            (src !== null ? '<h4 style="margin-top:12px">Came from</h4><select data-src="' + esc(invs[0].email) + '" data-srcuid="' + a.user_id + '" style="max-width:320px">' + sourceOptions(src) + "</select>" : "") + "</div>" +
+          '<div class="rsec"><h4>Pay plan</h4><p class="small" style="margin:0">' + esc(planLabel(a.pay_plan)) + '</p><p class="tiny" style="margin-top:4px">' + esc(planTiers(a.pay_plan)) + "</p></div>" +
           (function () {
             var e = earningsFor(a, login);
             if (!e) return '<div class="rsec"><h4>Earnings</h4><p class="tiny">Loading…</p></div>';
@@ -569,11 +568,17 @@
               : (a.status === "approved" ? '<button class="btn ghost sm" data-mkadmin="' + a.user_id + '" data-n="' + esc(a.full_name) + '">Make admin</button>' : "")) +
             (a.status === "approved" ? '<button class="btn danger sm" data-revoke="' + a.user_id + '">Remove access</button>' : '<button class="btn sm" data-reapprove="' + a.user_id + '">Restore access</button>') +
           "</div></div>" +
-        "</div></details>";
+        "</div></td></tr>";
     });
-    $("rtable").innerHTML = html;
+    $("rtable").innerHTML = '<div class="tablewrap"><table class="teamtbl"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Pay plan</th><th>Came from</th><th>Portal account</th><th></th></tr></thead><tbody>' + html + "</tbody></table></div>";
     var T = $("rtable");
-    T.querySelectorAll("details.rperson").forEach(function (d) { d.addEventListener("toggle", function () { rosterOpen[d.dataset.uid] = d.open; }); });
+    T.querySelectorAll("[data-open]").forEach(function (b) { b.onclick = function () {
+      var k = b.dataset.open, row = null;
+      T.querySelectorAll("tr.tdetail").forEach(function (r) { if (r.dataset.uid === k) row = r; });
+      row.hidden = !row.hidden; rosterOpen[k] = !row.hidden;
+      T.querySelectorAll("[data-open]").forEach(function (x) { if (x.dataset.open === k) x.setAttribute("aria-expanded", String(!row.hidden)); });
+      b.closest("tr").classList.toggle("open", !row.hidden);
+    }; });
     T.querySelectorAll("[data-wpdf]").forEach(function (b) { b.onclick = function () {
       openFile("waivers", b.dataset.wpdf, "VOS_Logistics_Agreement_and_Waiver_" + b.dataset.n.replace(/[^a-z0-9]+/gi, "_") + ".pdf", "save");
     }; });
@@ -668,21 +673,29 @@
   // Someone on the team who hasn't made a portal account yet.
   function listOnlyCard(i) {
     var key = "inv:" + i.email, tasks = rosterAct ? (rosterAct.tasks[i.email] || 0) : null, last = rosterAct ? rosterAct.lastWeek[i.email] : null;
-    return '<details class="rperson" data-uid="' + esc(key) + '"' + (rosterOpen[key] ? " open" : "") + ">" +
-      '<summary><span class="avatar none">' + esc(initials(i.full_name)) + '</span><span class="rwho"><b>' + esc(i.full_name) + '</b><span class="rsub">' + esc(i.phone || "No phone") + " · " + esc(i.email) + '</span></span>' +
-      '<span class="rtags"><span class="badge">No account yet</span><span class="badge">' + esc(planLabel(i.pay_plan)) + "</span></span></summary>" +
+    return teamRow(key, i.full_name, i.email, i.phone,
+        '<select data-iplan="' + esc(i.email) + '" title="' + esc(planTiers(i.pay_plan)) + '">' + planOptions(i.pay_plan) + "</select>",
+        '<select data-src="' + esc(i.email) + '">' + sourceOptions(i.source || "") + "</select>",
+        '<span class="badge">No account yet</span>') +
       '<div class="rbody">' +
         '<div class="rsec"><h4>Contact</h4><div class="toolbar" style="margin:0">' +
           (i.phone ? '<a class="btn ghost sm" href="tel:' + esc(i.phone) + '">Call ' + esc(i.phone) + '</a><a class="btn ghost sm" href="sms:' + esc(i.phone) + '">Text</a>' : "") +
           '<a class="btn ghost sm" href="mailto:' + esc(i.email) + '">Email</a></div>' +
           '<p class="tiny" style="margin-top:6px">Added ' + fmtDate(i.created_at) + ". They get this pay plan when they make a portal account with " + esc(i.email) + ".</p></div>" +
-        '<div class="rsec"><h4>Pay plan</h4><select data-iplan="' + esc(i.email) + '" style="max-width:320px">' + planOptions(i.pay_plan) + '</select><p class="tiny" style="margin-top:6px">' + esc(planTiers(i.pay_plan)) + "</p>" +
-          '<h4 style="margin-top:12px">Came from</h4><select data-src="' + esc(i.email) + '" style="max-width:320px">' + sourceOptions(i.source || "") + "</select></div>" +
+        '<div class="rsec"><h4>Pay plan</h4><p class="small" style="margin:0">' + esc(planLabel(i.pay_plan)) + '</p><p class="tiny" style="margin-top:4px">' + esc(planTiers(i.pay_plan)) + "</p></div>" +
         '<div class="rsec"><h4>Activity</h4>' + (rosterAct
           ? '<div class="ract"><div><b>' + tasks + '</b><span>tasks on payroll</span></div><div><b>' + (last ? esc(fmtDate(last + "T12:00:00")) : "—") + "</b><span>last week worked</span></div></div>"
           : '<p class="tiny">Loading…</p>') + "</div>" +
         '<div class="rsec"><h4>Actions</h4><div class="toolbar" style="margin:0"><button class="btn danger sm" data-del="' + esc(i.email) + '" data-n="' + esc(i.full_name) + '">Remove from team</button></div></div>' +
-      "</div></details>";
+      "</div></td></tr>";
+  }
+  // One row of the Team table, plus the start of its hidden details row (the caller adds the body and closes it).
+  function teamRow(key, name, email, phone, planSel, srcSel, tags) {
+    var open = !!rosterOpen[key];
+    return '<tr class="tperson' + (open ? " open" : "") + '"><td><button class="linkbtn tname" data-open="' + esc(key) + '" aria-expanded="' + open + '"><b>' + esc(name) + "</b></button></td>" +
+      "<td>" + esc(email) + "</td><td>" + esc(phone || "") + "</td><td>" + planSel + "</td><td>" + srcSel + '</td><td class="ttags">' + tags + "</td>" +
+      '<td><button class="btn ghost sm" data-open="' + esc(key) + '" aria-expanded="' + open + '">Details</button></td></tr>' +
+      '<tr class="tdetail" data-uid="' + esc(key) + '"' + (open ? "" : " hidden") + '><td colspan="7">';
   }
   async function setStatus(uid, st, plan) {
     var r = await sb.from("associates").update({ status: st }).eq("user_id", uid).select().single();
@@ -695,7 +708,7 @@
 
   // ---------- Team: add people, where they came from, pay plans ----------
   function teamCards() {
-    return '<div class="card" id="srcCard"><h2>Where people came from</h2><p class="small muted">Set "Came from" when you open someone above. Tasks, Lime pay and VOS cut are all-time totals from payroll.</p><div class="tablewrap" id="srcTable"><p class="muted">Loading…</p></div></div>' +
+    return '<div class="card" id="srcCard"><h2>Where people came from</h2><p class="small muted">Set "Came from" for each person in the list above. Tasks, Lime pay and VOS cut are all-time totals from payroll.</p><div class="tablewrap" id="srcTable"><p class="muted">Loading…</p></div></div>' +
       '<div class="card"><h2>Add someone</h2><p class="small muted">Add people before they sign up. When they make a portal account with this email (or the same phone or full name), they get this pay plan automatically. Anyone who signs up without being added is put on the team automatically too. Pay plans are private: each person only ever sees their own.</p>' +
       '<form id="addInv" novalidate><div class="row"><div><label for="inName">Full name</label><input type="text" id="inName" maxlength="80"></div>' +
       '<div><label for="inEmail">Email</label><input type="email" id="inEmail"></div><div><label for="inPhone">Phone</label><input type="tel" id="inPhone" maxlength="30"></div></div>' +
