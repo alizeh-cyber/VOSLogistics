@@ -18,6 +18,7 @@
   var data = { apps: [], assoc: [], waivers: [], types: [], settings: null, sched: [], plans: [], invites: [] };
   var schedWeek = 0;
   try { tab = localStorage.getItem("vosAdminTab") || "apps"; } catch (e) {}
+  if (tab === "team") tab = "roster"; // Team list and Associates are now one tab
 
   var TZ = "America/Chicago"; // VOS works in Austin time
   function fmtDate(s) { return s ? new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: TZ }) : ""; }
@@ -100,15 +101,14 @@
   function draw() {
     var pending = data.assoc.filter(function (a) { return a.status === "pending"; }).length;
     var newApps = data.apps.filter(function (a) { return a.status === "new"; }).length;
-    var tabs = [["apps", "Hiring", newApps], ["roster", "Associates", pending], ["team", "Team list", 0], ["payroll", "Payroll", 0], ["referrals", "Referrals", 0], ["schedule", "Schedule", 0], ["waivers", "Waivers", 0], ["emails", "Emails", 0], ["settings", "Shift settings", 0], ["vault", "Security", vaultTodo()]];
+    var tabs = [["apps", "Hiring", newApps], ["roster", "Team", pending], ["payroll", "Payroll", 0], ["referrals", "Referrals", 0], ["schedule", "Schedule", 0], ["waivers", "Waivers", 0], ["emails", "Emails", 0], ["settings", "Shift settings", 0], ["vault", "Security", vaultTodo()]];
     $("mainTabs").innerHTML = '<div class="navin">' + tabs.map(function (t) {
       return '<button class="atab' + (tab === t[0] ? " on" : "") + '" data-t="' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : "") + ">" + t[1] + (t[2] ? '<span class="count">' + t[2] + "</span>" : "") + "</button>";
     }).join("") + (data.vault ? '<button class="vaultchip' + (VosVault.isUnlocked() ? " open" : "") + '" id="vaultChip" title="Encrypted ID numbers, ID photos and W-9s">' + (VosVault.isUnlocked() ? "🔓 Vault unlocked · Lock" : "🔒 Vault locked") + "</button>" : "") + "</div>";
     if ($("vaultChip")) $("vaultChip").onclick = function () { if (VosVault.isUnlocked()) VosVault.lock(); else ensureUnlocked().catch(function () {}); };
     var PAGES = {
       apps: ["Hiring", "Track each applicant from first contact to training."],
-      roster: ["Associates", "Approve new accounts, set pay plans and manage access."],
-      team: ["Team list", "People you've added. When they sign up, they get the pay plan listed here."],
+      roster: ["Team", "Everyone on your team: people you've added and everyone with a portal account. Set pay plans, where they came from, and manage access."],
       payroll: ["Payroll", "Upload Lime's weekly report. Everyone who worked sees it in their Pay tab."],
       referrals: ["Referrals", "$0.05 off per task ($0.10 on the $0.80 and $1.00 scales) for 3 months once both people reach 200 tasks."],
       schedule: ["Schedule", "Who's signed up for each shift, week by week."],
@@ -124,7 +124,7 @@
     }
     var on = $("mainTabs").querySelector(".atab.on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
     $("mainTabs").querySelectorAll("button").forEach(function (b) { b.onclick = function () { tab = b.dataset.t; try { localStorage.setItem("vosAdminTab", tab); } catch (e) {} draw(); }; });
-    ({ apps: drawApps, roster: drawRoster, team: drawTeam, payroll: drawPayroll, referrals: drawReferrals, schedule: drawSchedule, waivers: drawWaivers, settings: drawSettings, emails: drawEmails, vault: drawVault })[tab]();
+    ({ apps: drawApps, roster: drawRoster, payroll: drawPayroll, referrals: drawReferrals, schedule: drawSchedule, waivers: drawWaivers, settings: drawSettings, emails: drawEmails, vault: drawVault })[tab]();
   }
 
   // ---------- Hiring pipeline (job applications) ----------
@@ -418,8 +418,9 @@
     }
     h += '<div class="rstats" id="rstats"></div>' +
       '<div class="card rostercard"><div class="toolbar" style="margin:0 0 12px"><input type="search" id="rq" placeholder="Search name, phone, email…" value="' + esc(rosterQ) + '"></div>' +
-      '<div class="pipe" id="rfilters" style="margin-bottom:6px"></div><div id="rtable"></div></div>';
+      '<div class="pipe" id="rfilters" style="margin-bottom:6px"></div><div id="rtable"></div></div>' + teamCards();
     v.innerHTML = h;
+    wireTeamCards();
     v.querySelectorAll("[data-approve]").forEach(function (b) { b.onclick = function () {
       var sel = v.querySelector('select[data-reqplan="' + b.dataset.approve + '"]');
       setStatus(b.dataset.approve, "approved", sel ? sel.value : null);
@@ -479,31 +480,41 @@
     var q = rosterQ.trim().toLowerCase();
     var everyone = data.assoc.filter(function (a) { return a.status !== "pending"; });
     var isAdm = function (a) { return data.admins.indexOf(a.user_id) >= 0; };
-    var counts = { all: everyone.length, active: 0, needs: 0, admins: 0, removed: 0 };
+    var acctIds = {}; everyone.forEach(function (a) { acctIds[a.user_id] = 1; });
+    var listOnly = data.invites.filter(function (i) { return !i.claimed_by || !acctIds[i.claimed_by]; });
+    var counts = { all: everyone.length + listOnly.length, active: 0, needs: 0, noacct: listOnly.length, admins: 0, removed: 0 };
     everyone.forEach(function (a) { counts[rosterState(a)]++; if (isAdm(a)) counts.admins++; });
     $("rstats").innerHTML =
-      '<div class="rstat"><b>' + counts.all + '</b><span>Associates</span></div>' +
+      '<div class="rstat"><b>' + counts.all + '</b><span>People</span></div>' +
       '<div class="rstat ok"><b>' + counts.active + '</b><span>Active</span></div>' +
       '<div class="rstat warn"><b>' + counts.needs + '</b><span>Need to sign</span></div>' +
-      '<div class="rstat"><b>' + counts.admins + '</b><span>Admins</span></div>';
-    var F = [["all", "All"], ["active", "Active"], ["needs", "Needs agreement"], ["admins", "Admins"], ["removed", "Removed"]];
+      '<div class="rstat"><b>' + counts.noacct + '</b><span>No account yet</span></div>';
+    var F = [["all", "All"], ["active", "Active"], ["needs", "Needs agreement"], ["noacct", "No account yet"], ["admins", "Admins"], ["removed", "Removed"]];
     $("rfilters").innerHTML = F.map(function (f) {
       if (f[0] === "removed" && !counts.removed && rosterF !== "removed") return "";
       return '<button class="pstage' + (rosterF === f[0] ? " on" : "") + '" data-rf="' + f[0] + '">' + f[1] + " <b>" + counts[f[0]] + "</b></button>";
     }).join("");
     $("rfilters").querySelectorAll("[data-rf]").forEach(function (b) { b.onclick = function () { rosterF = b.dataset.rf; rosterTable(); }; });
     var rows = everyone.filter(function (a) {
+      if (rosterF === "noacct") return false;
       if (rosterF === "admins" && !isAdm(a)) return false;
       if (["active", "needs", "removed"].indexOf(rosterF) >= 0 && rosterState(a) !== rosterF) return false;
       var m = data.matches[a.user_id] || {};
       return !q || [a.full_name, a.phone, a.email, m.login_email].join(" ").toLowerCase().indexOf(q) >= 0;
-    }).sort(function (a, b) { return a.full_name.localeCompare(b.full_name); });
-    if (!rows.length) { $("rtable").innerHTML = '<p class="muted" style="padding:14px 2px">' + (everyone.length ? "Nobody matches." : "No associates yet.") + "</p>"; return; }
+    });
+    if (rosterF === "all" || rosterF === "noacct") rows = rows.concat(listOnly.filter(function (i) {
+      return !q || [i.full_name, i.phone, i.email].join(" ").toLowerCase().indexOf(q) >= 0;
+    }).map(function (i) { return { inv: i, full_name: i.full_name }; }));
+    rows.sort(function (a, b) { return a.full_name.localeCompare(b.full_name); });
+    if (!rows.length) { $("rtable").innerHTML = '<p class="muted" style="padding:14px 2px">' + (counts.all ? "Nobody matches." : "Nobody on the team yet.") + "</p>"; return; }
     var letter = "", html = "";
     rows.forEach(function (a) {
       var L = (a.full_name.trim()[0] || "#").toUpperCase();
       if (L !== letter) { letter = L; html += '<div class="rletter">' + esc(L) + "</div>"; }
+      if (a.inv) { html += listOnlyCard(a.inv); return; }
       var w = waiverFor(a.user_id), st = rosterState(a), m = data.matches[a.user_id] || {};
+      var invs = data.invites.filter(function (i) { return i.claimed_by === a.user_id; }).sort(function (x, y) { return String(x.claimed_at).localeCompare(String(y.claimed_at)); });
+      var src = invs.length ? (invs[0].source || "") : null;
       var login = (m.login_email || a.email || "").toLowerCase();
       var tags = (st === "active" ? '<span class="badge green">Agreement signed</span>' : st === "needs" ? '<span class="badge amber">' + (w ? "Needs to re-sign" : "Needs to sign") + "</span>" : '<span class="badge red">Access removed</span>') +
         (st === "active" && !data.w9[a.user_id] ? '<span class="badge amber">W-9 missing</span>' : st === "active" && data.w9[a.user_id].form_rev !== VOS.W9_REV ? '<span class="badge amber">W-9 outdated</span>' : "") +
@@ -516,7 +527,8 @@
             (a.phone ? '<a class="btn ghost sm" href="tel:' + esc(a.phone) + '">Call ' + esc(a.phone) + '</a><a class="btn ghost sm" href="sms:' + esc(a.phone) + '">Text</a>' : "") +
             (a.email ? '<a class="btn ghost sm" href="mailto:' + esc(a.email) + '">Email</a>' : "") + "</div>" +
             '<p class="tiny" style="margin-top:6px">Logs in with ' + esc(login) + " · joined " + fmtDate(a.created_at) + "</p></div>" +
-          '<div class="rsec"><h4>Pay plan</h4><select data-plan="' + a.user_id + '" style="max-width:320px">' + planOptions(a.pay_plan) + '</select><p class="tiny" style="margin-top:6px">' + esc(planTiers(a.pay_plan)) + "</p></div>" +
+          '<div class="rsec"><h4>Pay plan</h4><select data-plan="' + a.user_id + '" style="max-width:320px">' + planOptions(a.pay_plan) + '</select><p class="tiny" style="margin-top:6px">' + esc(planTiers(a.pay_plan)) + "</p>" +
+            (src !== null ? '<h4 style="margin-top:12px">Came from</h4><select data-src="' + esc(invs[0].email) + '" data-srcuid="' + a.user_id + '" style="max-width:320px">' + sourceOptions(src) + "</select>" : "") + "</div>" +
           (function () {
             var e = earningsFor(a, login);
             if (!e) return '<div class="rsec"><h4>Earnings</h4><p class="tiny">Loading…</p></div>';
@@ -617,10 +629,60 @@
         var r = await sb.from("associates").update({ pay_plan: sel.value }).eq("user_id", sel.dataset.plan).select().single();
         if (r.error || r.data.pay_plan !== sel.value) { alert("Could not change the pay plan."); sel.value = before; return; }
         data.assoc = data.assoc.map(function (a) { return a.user_id === r.data.user_id ? r.data : a; });
+        await sb.from("roster_invites").update({ pay_plan: r.data.pay_plan }).eq("claimed_by", r.data.user_id);
+        data.invites.forEach(function (i) { if (i.claimed_by === r.data.user_id) i.pay_plan = r.data.pay_plan; });
         rosterOpen[r.data.user_id] = true; rosterTable();
       };
     });
     T.querySelectorAll("[data-reapprove]").forEach(function (b) { b.onclick = function () { setStatus(b.dataset.reapprove, "approved"); }; });
+    T.querySelectorAll("select[data-src]").forEach(function (sel) {
+      sel.onchange = async function () {
+        var inv = data.invites.filter(function (i) { return i.email === sel.dataset.src; })[0], v = sel.value, uid = sel.dataset.srcuid;
+        if (v === "__new") { v = (prompt("Where did " + inv.full_name + " come from? (for example: Facebook, walk-in)") || "").trim().slice(0, 40); if (!v) { sel.value = inv.source || ""; return; } }
+        var q = sb.from("roster_invites").update({ source: v || null });
+        var r = await (uid ? q.eq("claimed_by", uid) : q.eq("email", inv.email)).select();
+        if (r.error || !(r.data || []).length) { alert("Could not save."); sel.value = inv.source || ""; return; }
+        data.invites.forEach(function (i) { if (uid ? i.claimed_by === uid : i.email === inv.email) i.source = v || null; });
+        rosterOpen[uid || "inv:" + inv.email] = true; rosterTable();
+        if ($("srcTable") && data.prod) sourceTable();
+      };
+    });
+    T.querySelectorAll("select[data-iplan]").forEach(function (sel) {
+      var before = sel.value;
+      sel.onchange = async function () {
+        var r = await sb.from("roster_invites").update({ pay_plan: sel.value }).eq("email", sel.dataset.iplan).select().single();
+        if (r.error) { alert("Could not change the pay plan."); sel.value = before; return; }
+        data.invites = data.invites.map(function (i) { return i.email === r.data.email ? r.data : i; });
+        rosterOpen["inv:" + r.data.email] = true; rosterTable();
+      };
+    });
+    T.querySelectorAll("[data-del]").forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm("Remove " + b.dataset.n + " (" + b.dataset.del + ") from the team? They don't have a portal account, so nothing else changes. Their past payroll stays.")) return;
+        var r = await sb.from("roster_invites").delete().eq("email", b.dataset.del);
+        if (r.error) { alert("Could not remove."); return; }
+        await loadAll(); draw();
+      };
+    });
+  }
+  // Someone on the team who hasn't made a portal account yet.
+  function listOnlyCard(i) {
+    var key = "inv:" + i.email, tasks = rosterAct ? (rosterAct.tasks[i.email] || 0) : null, last = rosterAct ? rosterAct.lastWeek[i.email] : null;
+    return '<details class="rperson" data-uid="' + esc(key) + '"' + (rosterOpen[key] ? " open" : "") + ">" +
+      '<summary><span class="avatar none">' + esc(initials(i.full_name)) + '</span><span class="rwho"><b>' + esc(i.full_name) + '</b><span class="rsub">' + esc(i.phone || "No phone") + " · " + esc(i.email) + '</span></span>' +
+      '<span class="rtags"><span class="badge">No account yet</span><span class="badge">' + esc(planLabel(i.pay_plan)) + "</span></span></summary>" +
+      '<div class="rbody">' +
+        '<div class="rsec"><h4>Contact</h4><div class="toolbar" style="margin:0">' +
+          (i.phone ? '<a class="btn ghost sm" href="tel:' + esc(i.phone) + '">Call ' + esc(i.phone) + '</a><a class="btn ghost sm" href="sms:' + esc(i.phone) + '">Text</a>' : "") +
+          '<a class="btn ghost sm" href="mailto:' + esc(i.email) + '">Email</a></div>' +
+          '<p class="tiny" style="margin-top:6px">Added ' + fmtDate(i.created_at) + ". They get this pay plan when they make a portal account with " + esc(i.email) + ".</p></div>" +
+        '<div class="rsec"><h4>Pay plan</h4><select data-iplan="' + esc(i.email) + '" style="max-width:320px">' + planOptions(i.pay_plan) + '</select><p class="tiny" style="margin-top:6px">' + esc(planTiers(i.pay_plan)) + "</p>" +
+          '<h4 style="margin-top:12px">Came from</h4><select data-src="' + esc(i.email) + '" style="max-width:320px">' + sourceOptions(i.source || "") + "</select></div>" +
+        '<div class="rsec"><h4>Activity</h4>' + (rosterAct
+          ? '<div class="ract"><div><b>' + tasks + '</b><span>tasks on payroll</span></div><div><b>' + (last ? esc(fmtDate(last + "T12:00:00")) : "—") + "</b><span>last week worked</span></div></div>"
+          : '<p class="tiny">Loading…</p>') + "</div>" +
+        '<div class="rsec"><h4>Actions</h4><div class="toolbar" style="margin:0"><button class="btn danger sm" data-del="' + esc(i.email) + '" data-n="' + esc(i.full_name) + '">Remove from team</button></div></div>' +
+      "</div></details>";
   }
   async function setStatus(uid, st, plan) {
     var r = await sb.from("associates").update({ status: st }).eq("user_id", uid).select().single();
@@ -631,21 +693,19 @@
     draw();
   }
 
-  // ---------- Team list (pre-approved emails) ----------
-  var teamQ = "";
-  function drawTeam() {
-    var v = $("view");
-    v.innerHTML = '<div class="card"><h2>Pre-approved team list</h2><p class="small muted">When someone signs up with an email on this list, they get this pay plan automatically. Everyone else who signs up gets Scale A. Pay plans are private: each person only ever sees their own.</p>' +
-      '<div class="toolbar"><input type="search" id="tq" placeholder="Search name, phone, email…" value="' + esc(teamQ) + '"><span class="muted small" id="tcount"></span></div><div class="tablewrap" id="ttable"></div></div>' +
-      '<div class="card" id="srcCard"><h2>Where people came from</h2><p class="small muted">Set "Came from" for each person in the list above. Tasks, Lime pay and VOS cut are all-time totals from payroll.</p><div class="tablewrap" id="srcTable"><p class="muted">Loading…</p></div></div>' +
-      '<div class="card"><h2>Add someone</h2><form id="addInv" novalidate><div class="row"><div><label for="inName">Full name</label><input type="text" id="inName" maxlength="80"></div>' +
+  // ---------- Team: add people, where they came from, pay plans ----------
+  function teamCards() {
+    return '<div class="card" id="srcCard"><h2>Where people came from</h2><p class="small muted">Set "Came from" when you open someone above. Tasks, Lime pay and VOS cut are all-time totals from payroll.</p><div class="tablewrap" id="srcTable"><p class="muted">Loading…</p></div></div>' +
+      '<div class="card"><h2>Add someone</h2><p class="small muted">Add people before they sign up. When they make a portal account with this email (or the same phone or full name), they get this pay plan automatically. Anyone who signs up without being added is put on the team automatically too. Pay plans are private: each person only ever sees their own.</p>' +
+      '<form id="addInv" novalidate><div class="row"><div><label for="inName">Full name</label><input type="text" id="inName" maxlength="80"></div>' +
       '<div><label for="inEmail">Email</label><input type="email" id="inEmail"></div><div><label for="inPhone">Phone</label><input type="tel" id="inPhone" maxlength="30"></div></div>' +
       '<label for="inPlan">Pay plan</label><select id="inPlan" style="max-width:340px">' + planOptions("scale_100") + "</select>" +
-      '<p class="small muted" id="inTiers" style="margin-top:6px"></p><button class="btn" id="inBtn">Add to team list</button><div class="error" id="inErr"></div></form></div>' +
+      '<p class="small muted" id="inTiers" style="margin-top:6px"></p><button class="btn" id="inBtn">Add to team</button><div class="error" id="inErr"></div></form></div>' +
       '<div class="card"><h2>Pay plans</h2><ul class="list">' + data.plans.map(function (p) { return "<li><b>" + esc(p.label) + '</b><span class="small muted">' + esc(planTiers(p.code)) + "</span></li>"; }).join("") + "</ul></div>";
+  }
+  function wireTeamCards() {
     var showTiers = function () { $("inTiers").textContent = planTiers($("inPlan").value); };
     $("inPlan").onchange = showTiers; showTiers();
-    $("tq").oninput = function () { teamQ = this.value; teamTable(); };
     $("addInv").onsubmit = async function (e) {
       e.preventDefault();
       var err = $("inErr"); err.className = "error"; err.textContent = "";
@@ -653,10 +713,9 @@
       if (!row.full_name) { err.textContent = "Please enter a name."; return; }
       if (!/^\S+@\S+\.\S+$/.test(row.email)) { err.textContent = "Please enter a valid email."; return; }
       var r = await sb.from("roster_invites").insert(row).select().single();
-      if (r.error) { err.textContent = r.error.code === "23505" ? "That email is already on the list." : "Could not add: " + r.error.message; return; }
+      if (r.error) { err.textContent = r.error.code === "23505" ? "That email is already on the team." : "Could not add: " + r.error.message; return; }
       await loadAll(); draw();
     };
-    teamTable();
     sb.rpc("admin_team_production").then(function (r) { data.prod = r.data || []; if ($("srcTable")) sourceTable(); });
   }
   var SOURCES = ["Indeed", "Craigslist", "Referral", "Jeff's network"];
@@ -688,49 +747,6 @@
       '</tbody><tfoot><tr><th>Total (' + T.n + ')</th><th class="num">' + nf(T.tasks) + '</th><th class="num">' + money(T.gross) + '</th><th class="num">' + money(T.cut) + "</th></tr></tfoot></table>" +
       (extra.tasks ? '<p class="tiny muted" style="margin-top:6px">"Not on the team list" is payroll work under an email that isn\'t on the team list.</p>' : "");
   }
-  function teamTable() {
-    var q = teamQ.trim().toLowerCase();
-    var rows = data.invites.filter(function (i) { return !q || [i.full_name, i.email, i.phone].join(" ").toLowerCase().indexOf(q) >= 0; });
-    var joined = data.invites.filter(function (i) { return i.claimed_by; }).length;
-    $("tcount").textContent = data.invites.length + " people · " + joined + " signed up";
-    if (!rows.length) { $("ttable").innerHTML = '<p class="muted">Nobody matches.</p>'; return; }
-    $("ttable").innerHTML = "<table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Pay plan</th><th>Came from</th><th>Portal account</th><th></th></tr></thead><tbody>" +
-      rows.map(function (i) {
-        return "<tr><td><b>" + esc(i.full_name) + "</b></td><td>" + esc(i.email) + "</td><td>" + esc(i.phone) + "</td>" +
-          '<td><select data-inv="' + esc(i.email) + '" style="width:auto">' + planOptions(i.pay_plan) + "</select></td>" +
-          '<td><select data-src="' + esc(i.email) + '" style="width:auto">' + sourceOptions(i.source) + "</select></td>" +
-          "<td>" + (i.claimed_by ? '<span class="badge green">Signed up ' + fmtDate(i.claimed_at) + "</span>" : '<span class="badge">Not yet</span>') + "</td>" +
-          '<td><button class="btn danger sm" data-del="' + esc(i.email) + '">Remove</button></td></tr>';
-      }).join("") + "</tbody></table>";
-    $("ttable").querySelectorAll("select[data-inv]").forEach(function (sel) {
-      sel.onchange = async function () {
-        var inv = data.invites.filter(function (i) { return i.email === sel.dataset.inv; })[0];
-        if (inv.claimed_by && !confirm("Change " + inv.full_name + "'s pay plan to: " + planTiers(sel.value) + "?\n\nIf they've already signed, they'll be asked to sign an updated agreement.")) { sel.value = inv.pay_plan; return; }
-        var r = await sb.from("roster_invites").update({ pay_plan: sel.value }).eq("email", inv.email).select().single();
-        if (r.error) { alert("Could not change the pay plan."); sel.value = inv.pay_plan; return; }
-        await loadAll(); teamTable();
-      };
-    });
-    if ($("srcTable") && data.prod) sourceTable();
-    $("ttable").querySelectorAll("select[data-src]").forEach(function (sel) {
-      sel.onchange = async function () {
-        var inv = data.invites.filter(function (i) { return i.email === sel.dataset.src; })[0], v = sel.value;
-        if (v === "__new") { v = (prompt("Where did " + inv.full_name + " come from? (for example: Facebook, walk-in)") || "").trim().slice(0, 40); if (!v) { sel.value = inv.source || ""; return; } }
-        var r = await sb.from("roster_invites").update({ source: v || null }).eq("email", inv.email).select().single();
-        if (r.error) { alert("Could not save."); sel.value = inv.source || ""; return; }
-        inv.source = v || null; teamTable();
-      };
-    });
-    $("ttable").querySelectorAll("[data-del]").forEach(function (b) {
-      b.onclick = async function () {
-        if (!confirm("Remove " + b.dataset.del + " from the pre-approved list? (This doesn't remove an existing portal account.)")) return;
-        var r = await sb.from("roster_invites").delete().eq("email", b.dataset.del);
-        if (r.error) { alert("Could not remove."); return; }
-        await loadAll(); teamTable();
-      };
-    });
-  }
-
   // ---------- People (team list + portal accounts) ----------
   async function loadPeople() {
     var r = await sb.rpc("admin_people");
@@ -1236,7 +1252,7 @@
     v.innerHTML = '<div class="card"><h2>Add a referral</h2><p class="small muted">Add it as soon as someone is referred. The discount starts automatically the Monday after <b>both</b> the referrer and the referred person have reached <b>200 tasks</b> (counted from the Lime reports you upload), then lasts 3 months: $0.05 off per task for the referrer ($0.10 if they\'re on the $0.80 or $1.00 scale). Referrals add up.</p>' +
       '<form id="refForm" novalidate><div class="row"><div><label for="refBy">Who referred</label><select id="refBy"></select></div>' +
       '<div><label for="refWho">Who they referred</label><select id="refWho"></select></div></div>' +
-      '<p class="small muted" style="margin:8px 0 0">New person not in the list yet? Add them in <b>Team list</b> first.</p>' +
+      '<p class="small muted" style="margin:8px 0 0">New person not in the list yet? Add them in <b>Team</b> first.</p>' +
       '<div id="refByInfo" class="small" style="margin-top:10px"></div>' +
       '<label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;margin-top:14px"><input type="checkbox" id="refPast" style="margin-top:4px"><span>They already passed 200 tasks before payroll was on this site. Start the discount on a set date instead.</span></label>' +
       '<div id="refDateBox" class="hidden" style="max-width:220px"><label for="refDate">Discount starts</label><input type="date" id="refDate"></div>' +
