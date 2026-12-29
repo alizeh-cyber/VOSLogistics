@@ -1,5 +1,5 @@
 /* Reads a Lime "Logistics Provider Weekly Report" PDF.
-   Returns { weekStart: "YYYY-MM-DD", weekEnd: "YYYY-MM-DD", rows: [{ limeName, tasks, gross }], totalTasks, totalFee }.
+   Returns { weekStart: "YYYY-MM-DD", weekEnd: "YYYY-MM-DD", rows: [{ limeName, tasks, gross, taskCounts: { "Battery Swap": 70, Move: 37, ... } }], totalTasks, totalFee }.
    Works in the browser (window.pdfjsLib) and in Node (pass pdfjsLib). */
 (function (root) {
   "use strict";
@@ -45,7 +45,7 @@
     var taskX = header.items.filter(function (i) { return /^Task/.test(i.s); })[0];
     var nameMaxX = taskX ? taskX.x - 5 : 120;
 
-    var rows = [], name = null, inTable = false, totalTasks = null, totalFee = null, bn = 0, bAmt = 0;
+    var rows = [], name = null, inTable = false, totalTasks = null, totalFee = null, bn = 0, bAmt = 0, tc = {};
     lines.forEach(function (l) {
       if (l === header) { inTable = true; return; }
       if (!inTable) return;
@@ -58,12 +58,15 @@
       // Lime "Bonus" lines are paid to VOS: keep them out of the person's tasks and gross.
       var bm = l.text.match(/(\d+)\s*Bonus\s+\$?([\d,]+\.\d{2})/);
       if (bm && name && name !== "__TOTAL__") { bn += +bm[1]; bAmt += money(bm[2]); }
+      // Count of each task type (Battery Swap, Move, Drop-Off, ...) for this person.
+      var tm = l.text.match(/(\d+)\s+([A-Z][A-Za-z-]*(?: [A-Z][A-Za-z-]*)*)(?:\s+\$[\d,]+\.\d{2}|\s*$)/);
+      if (tm && name && name !== "__TOTAL__" && !/^(Total|Bonus)$/.test(tm[2]) && +tm[1] > 0) tc[tm[2]] = (tc[tm[2]] || 0) + +tm[1];
       var m = l.text.match(/(\d+)\s*Total\s+\$?([\d,]+\.\d{2})/);
       if (m && name) {
         if (name === "__TOTAL__") { totalTasks = +m[1]; totalFee = money(m[2]); }
-        else rows.push({ limeName: name, tasks: +m[1] - bn, gross: Math.round((money(m[2]) - bAmt) * 100) / 100, limeBonus: Math.round(bAmt * 100) / 100, bonusTasks: bn });
+        else rows.push({ limeName: name, tasks: +m[1] - bn, gross: Math.round((money(m[2]) - bAmt) * 100) / 100, limeBonus: Math.round(bAmt * 100) / 100, bonusTasks: bn, taskCounts: tc });
         name = name === "__TOTAL__" ? name : null;
-        bn = 0; bAmt = 0;
+        bn = 0; bAmt = 0; tc = {};
       }
     });
     if (!rows.length) throw new Error("No sub-accounts found in this report.");
