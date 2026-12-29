@@ -63,7 +63,10 @@
     draw();
   }
 
+  var autoInactDone = false;
   async function loadAll() {
+    // Once per page load: move anyone with no tasks for 3 months to Inactive.
+    if (!autoInactDone) { autoInactDone = true; try { await sb.rpc("team_auto_inactive"); } catch (e) {} }
     var r = await Promise.all([
       sb.from("job_applications").select("*").order("applied_at", { ascending: false }),
       sb.from("associates").select("*").order("created_at", { ascending: false }),
@@ -77,7 +80,8 @@
       sb.from("id_documents").select("*"),
       sb.from("w9_forms").select("user_id,form_rev,legal_name,business_name,tax_class,tin_type,tin_last4,backup_withholding,pdf_path,signed_at,encrypted"),
       sb.from("vault_keys").select("id,created_at,updated_at").maybeSingle(),
-      sb.from("consents").select("user_id,kind,version,accepted_at")
+      sb.from("consents").select("user_id,kind,version,accepted_at"),
+      sb.rpc("team_last_logins")
     ]);
     var admins = (r[5].data || []).map(function (x) { return x.user_id; });
     data.apps = r[0].data || [];
@@ -92,6 +96,7 @@
     data.ids = {}; (r[9].data || []).forEach(function (d) { data.ids[d.user_id] = d; });
     data.w9 = {}; (r[10].data || []).forEach(function (d) { data.w9[d.user_id] = d; });
     data.vault = r[11].data || null;
+    data.logins = {}; (r[13].data || []).forEach(function (x) { data.logins[x.user_id] = x.last_sign_in_at; });
     data.consents = {}; (r[12].data || []).forEach(function (c) { (data.consents[c.user_id] = data.consents[c.user_id] || {})[c.kind + "@" + c.version] = c.accepted_at; });
   }
   function planLabel(code) { var p = data.plans.filter(function (x) { return x.code === code; })[0]; return p ? p.label : (code || "—"); }
@@ -528,7 +533,7 @@
       html += teamRow(a.user_id, a.full_name, a.email || login, a.phone,
           '<select data-plan="' + a.user_id + '" title="' + esc(planTiers(a.pay_plan)) + '">' + planOptions(a.pay_plan) + "</select>",
           src !== null ? '<select data-src="' + esc(invs[0].email) + '" data-srcuid="' + a.user_id + '">' + sourceOptions(src) + "</select>" : '<span class="tiny muted">—</span>',
-          tags) +
+          tags, lastLogin(a.user_id)) +
         '<div class="rbody">' +
           '<div class="rsec"><h4>Contact</h4><div class="toolbar" style="margin:0">' +
             (a.phone ? '<a class="btn ghost sm" href="tel:' + esc(a.phone) + '">Call ' + esc(a.phone) + '</a><a class="btn ghost sm" href="sms:' + esc(a.phone) + '">Text</a>' : "") +
@@ -580,11 +585,11 @@
         "</div></td></tr>";
       return html;
     };
-    var head = '<div class="tablewrap"><table class="teamtbl"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Pay plan</th><th>Came from</th><th>Portal account</th><th></th></tr></thead><tbody>';
+    var head = '<div class="tablewrap"><table class="teamtbl"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Pay plan</th><th>Came from</th><th>Portal account</th><th>Last login</th><th></th></tr></thead><tbody>';
     $("rtable").innerHTML = (rows.length ? head + rows.map(one).join("") + "</tbody></table></div>"
         : '<p class="muted" style="padding:14px 2px">' + (counts.all ? "Nobody matches." : "Nobody on the team yet.") + "</p>") +
       (nInact ? '<div class="inact-sec"><h3 class="sep-h" style="margin-top:22px">Inactive <span class="muted small">(' + nInact + ')</span></h3>' +
-        '<p class="tiny" style="margin:0 0 8px">Not working right now. Their account, pay history and paperwork are kept. Open Details to move them back to active.</p>' +
+        '<p class="tiny" style="margin:0 0 8px">Not working right now. Their account, pay history and paperwork are kept. People move here on their own after 3 months with no tasks, and back to active on their own when a weekly report shows them working. You can also move them with the button in Details.</p>' +
         (inactRows.length ? head.replace('class="teamtbl"', 'class="teamtbl inact"') + inactRows.map(one).join("") + "</tbody></table></div>" : '<p class="muted small">Nobody matches.</p>') + "</div>" : "");
     var T = $("rtable");
     T.querySelectorAll("[data-open]").forEach(function (b) { b.onclick = function () {
@@ -671,9 +676,9 @@
       var k = b.dataset.inact, toIn = b.dataset.to === "inactive";
       if (toIn && !confirm("Move " + b.dataset.n + " to Inactive?\n\nThey stay on the team list with their account, pay history and paperwork. Nothing is deleted, and you can move them back any time.")) return;
       b.disabled = true;
-      var val = toIn ? new Date().toISOString() : null;
-      var r = k.indexOf("inv:") === 0 ? await sb.from("roster_invites").update({ inactive_at: val }).eq("email", k.slice(4)).select()
-        : await sb.from("roster_invites").update({ inactive_at: val }).eq("claimed_by", k).select();
+      var now = new Date().toISOString(), upd = toIn ? { inactive_at: now } : { inactive_at: null, active_since: now };
+      var r = k.indexOf("inv:") === 0 ? await sb.from("roster_invites").update(upd).eq("email", k.slice(4)).select()
+        : await sb.from("roster_invites").update(upd).eq("claimed_by", k).select();
       if (r.error || !(r.data || []).length) { b.disabled = false; alert("Could not move them."); return; }
       rosterOpen[k] = false; await loadAll(); draw();
     }; });
@@ -715,7 +720,7 @@
     return teamRow(key, i.full_name, i.email, i.phone,
         '<select data-iplan="' + esc(i.email) + '" title="' + esc(planTiers(i.pay_plan)) + '">' + planOptions(i.pay_plan) + "</select>",
         '<select data-src="' + esc(i.email) + '">' + sourceOptions(i.source || "") + "</select>",
-        '<span class="badge">No account yet</span>') +
+        '<span class="badge">No account yet</span>', '<span class="muted">—</span>') +
       '<div class="rbody">' +
         '<div class="rsec"><h4>Contact</h4><div class="toolbar" style="margin:0">' +
           (i.phone ? '<a class="btn ghost sm" href="tel:' + esc(i.phone) + '">Call ' + esc(i.phone) + '</a><a class="btn ghost sm" href="sms:' + esc(i.phone) + '">Text</a>' : "") +
@@ -732,12 +737,20 @@
       "</div></td></tr>";
   }
   // One row of the Team table, plus the start of its hidden details row (the caller adds the body and closes it).
-  function teamRow(key, name, email, phone, planSel, srcSel, tags) {
+  function lastLogin(uid) {
+    var t = data.logins && data.logins[uid];
+    if (!t) return '<span class="badge amber">Never</span>';
+    var day = function (d) { return Date.parse(new Date(d).toLocaleDateString("en-CA", { timeZone: TZ })); };   // calendar day in Austin time
+    var days = Math.round((day(Date.now()) - day(t)) / 864e5);
+    return esc(fmtDate(t)) + '<br><span class="tiny muted">' + (days < 1 ? "today" : days === 1 ? "yesterday" : days + " days ago") + "</span>";
+  }
+  function teamRow(key, name, email, phone, planSel, srcSel, tags, login) {
     var open = !!rosterOpen[key];
     return '<tr class="tperson' + (open ? " open" : "") + '"><td><button class="linkbtn tname" data-open="' + esc(key) + '" aria-expanded="' + open + '"><b>' + esc(name) + "</b></button></td>" +
       "<td>" + esc(email) + "</td><td>" + esc(phone || "") + "</td><td>" + planSel + "</td><td>" + srcSel + '</td><td class="ttags">' + tags + "</td>" +
+      '<td class="small" style="white-space:nowrap">' + (login || "") + "</td>" +
       '<td><button class="btn ghost sm" data-open="' + esc(key) + '" aria-expanded="' + open + '">Details</button></td></tr>' +
-      '<tr class="tdetail" data-uid="' + esc(key) + '"' + (open ? "" : " hidden") + '><td colspan="7">';
+      '<tr class="tdetail" data-uid="' + esc(key) + '"' + (open ? "" : " hidden") + '><td colspan="8">';
   }
   async function setStatus(uid, st, plan) {
     var r = await sb.from("associates").update({ status: st }).eq("user_id", uid).select().single();
