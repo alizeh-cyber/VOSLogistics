@@ -578,7 +578,7 @@ table.em-log td { font-size:13px; }
 /* Colors match the Lime app's task-type filters. */
 .echip.t0 { background:#e4eefc; border-color:#c6d9f6; color:#2a62c4; } /* Swap: blue */
 .echip.t1 { background:#e6f6e4; border-color:#c3e6bf; color:#2f8a2a; } /* Move: green */
-.echip.t2 { background:#fdf6dc; border-color:#f1e2a6; color:#9a7400; } /* Drop-off (Deploy): yellow */
+.echip.t2 { background:#fdf6dc; border-color:#f1e2a6; color:#9a7400; } /* Deploy (Drop-Off in the report): yellow */
 .echip.t3 { background:#fde9e7; border-color:#f6cbc6; color:#c4473c; } /* Retrieve: red */
 .echip.t4 { background:#eeeffc; border-color:#d5d8f5; color:#5b62c9; } /* Service: lavender */
 .echip.t5 { background:#fbe6f1; border-color:#f1c6dd; color:#a8236f; } /* Tidy: pink */

@@ -374,7 +374,7 @@
     var now = new Date(), ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0"), y = String(now.getFullYear());
     var sum = function (f) { return rows.filter(f).reduce(function (a, x) { return a + Number(x.actual_pay); }, 0); };
     // One column per task type from Lime's report (only types this person has done).
-    var TT = [["Battery Swap", "Swaps", "Swap"], ["Move", "Moves", "Move"], ["Drop-Off", "Drop-offs", "Drop-off"], ["Retrieval", "Retrievals", "Retrieval"], ["Service", "Service", "Service"], ["Tidy", "Tidy", "Tidy"], ["Charge", "Charge", "Charge"]];
+    var TT = [["Battery Swap", "Swaps", "Swap"], ["Move", "Moves", "Move"], ["Drop-Off", "Deploys", "Deploy"], ["Retrieval", "Retrievals", "Retrieval"], ["Service", "Service", "Service"], ["Tidy", "Tidy", "Tidy"], ["Charge", "Charge", "Charge"]];
     rows.forEach(function (x) { Object.keys(x.task_mix || {}).forEach(function (k) { if (!TT.some(function (t) { return t[0] === k; })) TT.push([k, k]); }); });
     var cols = TT.filter(function (t) { return rows.some(function (x) { return x.task_mix && +x.task_mix[t[0]] > 0; }); });
     var lbl = function (a, b) { var x = parseDate(a), z = parseDate(b); return MON[x.getMonth()] + " " + x.getDate() + " – " + (z.getMonth() !== x.getMonth() ? MON[z.getMonth()] + " " : "") + z.getDate(); };
