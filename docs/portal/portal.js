@@ -374,21 +374,23 @@
     var now = new Date(), ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0"), y = String(now.getFullYear());
     var sum = function (f) { return rows.filter(f).reduce(function (a, x) { return a + Number(x.actual_pay); }, 0); };
     // One column per task type from Lime's report (only types this person has done).
-    var TT = [["Battery Swap", "Swaps"], ["Move", "Moves"], ["Drop-Off", "Drop-offs"], ["Retrieval", "Retrievals"], ["Service", "Service"], ["Tidy", "Tidy"], ["Charge", "Charge"]];
+    var TT = [["Battery Swap", "Swaps", "Swap"], ["Move", "Moves", "Move"], ["Drop-Off", "Drop-offs", "Drop-off"], ["Retrieval", "Retrievals", "Retrieval"], ["Service", "Service", "Service"], ["Tidy", "Tidy", "Tidy"], ["Charge", "Charge", "Charge"]];
     rows.forEach(function (x) { Object.keys(x.task_mix || {}).forEach(function (k) { if (!TT.some(function (t) { return t[0] === k; })) TT.push([k, k]); }); });
     var cols = TT.filter(function (t) { return rows.some(function (x) { return x.task_mix && +x.task_mix[t[0]] > 0; }); });
-    var typeCells = function (x) { return cols.map(function (t) { var n = x.task_mix ? +x.task_mix[t[0]] || 0 : 0; return '<td class="num">' + (n || "—") + "</td>"; }).join(""); };
     var lbl = function (a, b) { var x = parseDate(a), z = parseDate(b); return MON[x.getMonth()] + " " + x.getDate() + " – " + (z.getMonth() !== x.getMonth() ? MON[z.getMonth()] + " " : "") + z.getDate(); };
     box.innerHTML = '<div class="stats">' +
       '<div class="stat"><div class="k">Latest week</div><div class="v">' + money(rows[0].actual_pay) + '</div><div class="s">' + lbl(rows[0].week_start, rows[0].week_end) + " · " + rows[0].tasks + " tasks</div></div>" +
       '<div class="stat"><div class="k">This month</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 7) === ym; })) + "</div></div>" +
       '<div class="stat"><div class="k">This year</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 4) === y; })) + "</div></div></div></div>" +
-      '<div class="card"><h2>Weekly earnings</h2><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th>' + cols.map(function (t) { return '<th class="num">' + esc(t[1]) + "</th>"; }).join("") + (anyB ? '<th class="num">Bonus</th>' : "") + (anyA ? '<th class="num">Adjustment</th>' : "") + '<th class="num">Pay</th></tr></thead><tbody>' +
+      '<div class="card"><h2>Weekly earnings</h2><p class="small muted" style="margin:-4px 0 12px">Each week you worked, what you did and what you were paid.</p><div class="ewks">' +
       rows.map(function (x) { var b = Number(x.bonus || 0), a = Number(x.adjustment || 0);
-        return "<tr><td>" + lbl(x.week_start, x.week_end) + ", " + x.week_end.slice(0, 4) + (x.notes ? '<div class="small muted">' + esc(x.notes) + "</div>" : "") + '</td><td class="num">' + x.tasks + "</td>" +
-          typeCells(x) + (anyB ? '<td class="num">' + (b ? sgn(b) : "—") + "</td>" : "") + (anyA ? '<td class="num">' + (a ? sgn(a) : "—") + "</td>" : "") +
-          '<td class="num"><b>' + money(x.actual_pay) + "</b></td></tr>"; }).join("") +
-      '</tbody></table></div></div>';
+        var chips = cols.filter(function (t) { return x.task_mix && +x.task_mix[t[0]] > 0; }).map(function (t) {
+          return '<span class="echip t' + TT.indexOf(t) + '"><b>' + (+x.task_mix[t[0]]) + "</b> " + esc(+x.task_mix[t[0]] === 1 ? t[2] || t[1] : t[1]) + "</span>"; }).join("");
+        var extra = (b ? '<span class="eadj">Bonus ' + sgn(b) + "</span>" : "") + (a ? '<span class="eadj">Adjustment ' + sgn(a) + "</span>" : "");
+        return '<div class="ewk"><div class="ewk-top"><span class="ewk-date">' + lbl(x.week_start, x.week_end) + ", " + x.week_end.slice(0, 4) + '</span><span class="ewk-pay">' + money(x.actual_pay) + "</span></div>" +
+          '<div class="ewk-sub"><span class="ewk-n">' + x.tasks + " task" + (x.tasks === 1 ? "" : "s") + "</span>" + chips + extra + "</div>" +
+          (x.notes ? '<div class="small muted" style="margin-top:4px">' + esc(x.notes) + "</div>" : "") + "</div>"; }).join("") +
+      "</div></div>";
   }
 
   async function renderIdCard() {

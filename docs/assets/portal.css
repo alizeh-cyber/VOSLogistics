@@ -563,3 +563,21 @@ table.em-log td { font-size:13px; }
 .teamtbl tr.tperson.open > td { background:var(--accent-soft); }
 .teamtbl tr.tdetail > td { background:#fafbfc; padding:0 8px; }
 .teamtbl .rbody { padding:6px 4px 16px; }
+
+/* ===== Associate earnings: one line per week ===== */
+.ewks { display:flex; flex-direction:column; }
+.ewk { padding:12px 2px; border-top:1px solid var(--line); }
+.ewk:first-child { border-top:0; padding-top:4px; }
+.ewk-top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+.ewk-date { font-weight:600; }
+.ewk-pay { font-weight:700; font-size:18px; white-space:nowrap; }
+.ewk-sub { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px; }
+.ewk-n { font-size:13px; color:var(--muted); margin-right:4px; }
+.echip { font-size:13px; padding:2px 10px; border-radius:999px; background:#f1f3f5; color:#3d454e; border:1px solid #e1e5ea; white-space:nowrap; }
+.echip b { font-weight:700; }
+.echip.t0 { background:#eef4ea; border-color:#cfe0c4; color:#2f5d1e; }
+.echip.t1 { background:#e8f0fc; border-color:#c5d7f3; color:#1d4f9c; }
+.echip.t2 { background:#fdf1dc; border-color:#efd3a0; color:#8a4b06; }
+.echip.t3 { background:#f3ecfb; border-color:#dccbf0; color:#5b3596; }
+.echip.t4 { background:#fdecec; border-color:#f2c9c9; color:#9b2c2c; }
+.eadj { font-size:13px; color:var(--accent); font-weight:600; margin-left:4px; }
