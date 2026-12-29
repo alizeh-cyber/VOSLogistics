@@ -525,7 +525,8 @@
         '<div class="rbody">' +
           '<div class="rsec"><h4>Contact</h4><div class="toolbar" style="margin:0">' +
             (a.phone ? '<a class="btn ghost sm" href="tel:' + esc(a.phone) + '">Call ' + esc(a.phone) + '</a><a class="btn ghost sm" href="sms:' + esc(a.phone) + '">Text</a>' : "") +
-            (a.email ? '<a class="btn ghost sm" href="mailto:' + esc(a.email) + '">Email</a>' : "") + "</div>" +
+            (a.email ? '<a class="btn ghost sm" href="mailto:' + esc(a.email) + '">Email</a>' : "") +
+            '<button class="btn ghost sm" data-rename="' + a.user_id + '" data-n="' + esc(a.full_name) + '">Edit name</button></div>' +
             '<p class="tiny" style="margin-top:6px">Logs in with ' + esc(login) + " · joined " + fmtDate(a.created_at) + "</p></div>" +
           '<div class="rsec"><h4>Pay plan</h4><p class="small" style="margin:0">' + esc(planLabel(a.pay_plan)) + '</p><p class="tiny" style="margin-top:4px">' + esc(planTiers(a.pay_plan)) + "</p></div>" +
           (function () {
@@ -652,6 +653,20 @@
         if ($("srcTable") && data.prod) sourceTable();
       };
     });
+    T.querySelectorAll("[data-rename]").forEach(function (b) { b.onclick = async function () {
+      var k = b.dataset.rename, v = prompt("Full name, exactly as it is on their driver's license.\n\nThis changes the name in admin and in their portal. Signed agreements and W-9s keep the name they were signed with.", b.dataset.n);
+      if (v === null) return;
+      v = v.trim().replace(/\s+/g, " ").slice(0, 80);
+      if (!v || v === b.dataset.n) return;
+      var r;
+      if (k.indexOf("inv:") === 0) r = await sb.from("roster_invites").update({ full_name: v }).eq("email", k.slice(4)).select();
+      else {
+        r = await sb.from("associates").update({ full_name: v }).eq("user_id", k).select();
+        if (!r.error) await sb.from("roster_invites").update({ full_name: v }).eq("claimed_by", k);
+      }
+      if (r.error || !(r.data || []).length) { alert("Could not change the name."); return; }
+      rosterOpen[k] = true; await loadAll(); await loadPeople(); draw();
+    }; });
     T.querySelectorAll("select[data-iplan]").forEach(function (sel) {
       var before = sel.value;
       sel.onchange = async function () {
@@ -680,7 +695,8 @@
       '<div class="rbody">' +
         '<div class="rsec"><h4>Contact</h4><div class="toolbar" style="margin:0">' +
           (i.phone ? '<a class="btn ghost sm" href="tel:' + esc(i.phone) + '">Call ' + esc(i.phone) + '</a><a class="btn ghost sm" href="sms:' + esc(i.phone) + '">Text</a>' : "") +
-          '<a class="btn ghost sm" href="mailto:' + esc(i.email) + '">Email</a></div>' +
+          '<a class="btn ghost sm" href="mailto:' + esc(i.email) + '">Email</a>' +
+          '<button class="btn ghost sm" data-rename="inv:' + esc(i.email) + '" data-n="' + esc(i.full_name) + '">Edit name</button></div>' +
           '<p class="tiny" style="margin-top:6px">Added ' + fmtDate(i.created_at) + ". They get this pay plan when they make a portal account with " + esc(i.email) + ".</p></div>" +
         '<div class="rsec"><h4>Pay plan</h4><p class="small" style="margin:0">' + esc(planLabel(i.pay_plan)) + '</p><p class="tiny" style="margin-top:4px">' + esc(planTiers(i.pay_plan)) + "</p></div>" +
         '<div class="rsec"><h4>Activity</h4>' + (rosterAct
