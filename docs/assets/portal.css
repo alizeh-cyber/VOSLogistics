@@ -575,9 +575,12 @@ table.em-log td { font-size:13px; }
 .ewk-n { font-size:13px; color:var(--muted); margin-right:4px; }
 .echip { font-size:13px; padding:2px 10px; border-radius:999px; background:#f1f3f5; color:#3d454e; border:1px solid #e1e5ea; white-space:nowrap; }
 .echip b { font-weight:700; }
-.echip.t0 { background:#eef4ea; border-color:#cfe0c4; color:#2f5d1e; }
-.echip.t1 { background:#e8f0fc; border-color:#c5d7f3; color:#1d4f9c; }
-.echip.t2 { background:#fdf1dc; border-color:#efd3a0; color:#8a4b06; }
-.echip.t3 { background:#f3ecfb; border-color:#dccbf0; color:#5b3596; }
-.echip.t4 { background:#fdecec; border-color:#f2c9c9; color:#9b2c2c; }
+/* Colors match the Lime app's task-type filters. */
+.echip.t0 { background:#e4eefc; border-color:#c6d9f6; color:#2a62c4; } /* Swap: blue */
+.echip.t1 { background:#e6f6e4; border-color:#c3e6bf; color:#2f8a2a; } /* Move: green */
+.echip.t2 { background:#fdf6dc; border-color:#f1e2a6; color:#9a7400; } /* Drop-off (Deploy): yellow */
+.echip.t3 { background:#fde9e7; border-color:#f6cbc6; color:#c4473c; } /* Retrieve: red */
+.echip.t4 { background:#eeeffc; border-color:#d5d8f5; color:#5b62c9; } /* Service: lavender */
+.echip.t5 { background:#fbe6f1; border-color:#f1c6dd; color:#a8236f; } /* Tidy: pink */
+.echip.t6 { background:#f3efe6; border-color:#e2d9c4; color:#7d6223; } /* Charge: tan */
 .eadj { font-size:13px; color:var(--accent); font-weight:600; margin-left:4px; }
