@@ -244,8 +244,8 @@
         <label for="notes">Anything else you would like us to know? (optional)</label>
         <textarea id="notes"></textarea>
 
-        <label for="heard">How did you hear about us? (optional)</label>
-        <select id="heard">
+        <label for="heard">How did you hear about us?</label>
+        <select id="heard" required>
           <option value="">Choose one</option>
           <option>Google</option><option>Indeed</option><option>LinkedIn</option><option>WorkInTexas</option>
           <option>Facebook</option><option>Craigslist</option><option>Friend or referral</option><option>Other</option>
@@ -312,6 +312,7 @@ $("applyForm").addEventListener("submit", async e => {
   if (!row.start_date) return err.textContent = "Please add your earliest start date.";
   if (!vehicle) return err.textContent = "Please choose the truck or van you'd use.";
   if (row.has_license_insurance === null || row.can_lift_50 === null || row.is_18_plus === null) return err.textContent = "Please answer every yes/no question.";
+  if (!row.heard_from) { $("heard").focus(); return err.textContent = "Please tell us how you heard about us."; }
 
   const btn = $("submitBtn"); btn.disabled = true; btn.textContent = "Sending…";
   const { error } = await supa.from("job_applications").insert(row);
