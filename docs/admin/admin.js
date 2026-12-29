@@ -930,6 +930,23 @@
   });
 
   // Adds a bonus to someone's pay for an uploaded week (adds to any bonus already there).
+  // Everyone who can get a bonus: each person with a Lime name, plus anyone on the Team who hasn't
+  // shown up on a Lime report yet (their bonus is saved under "bonus:<email>").
+  async function bonusPeople() {
+    var ln = await sb.from("lime_names").select("lime_name,email");
+    var names = (ln.data || []).slice(), covered = {};
+    names.forEach(function (n) { covered[n.email] = 1; });
+    var byPerson = {};
+    data.invites.forEach(function (i) { var k = i.claimed_by || i.email; (byPerson[k] = byPerson[k] || []).push(i); });
+    Object.keys(byPerson).forEach(function (k) {
+      var invs = byPerson[k], m = data.matches[k] || {};
+      var emails = invs.map(function (i) { return i.email; }).concat(m.login_email ? [String(m.login_email).toLowerCase()] : []);
+      if (emails.some(function (e) { return covered[e]; })) return;
+      if (invs[0].claimed_by && data.assoc.some(function (a) { return a.user_id === k && a.status === "declined"; })) return;
+      names.push({ lime_name: "bonus:" + invs[0].email, email: invs[0].email, noLime: true });
+    });
+    return names.sort(function (a, b) { return personName(a.email).localeCompare(personName(b.email)); });
+  }
   async function addBonus(ws, lime, email, amt, note) {
     var ex = await sb.from("payroll_entries").select("bonus,bonus_note").eq("week_start", ws).eq("lime_name", lime).maybeSingle();
     if (ex.data) return sb.from("payroll_entries").update({ bonus: Math.round((+ex.data.bonus + amt) * 100) / 100, bonus_note: [ex.data.bonus_note, note].filter(Boolean).join(" · ") || null, updated_at: new Date().toISOString() }).eq("week_start", ws).eq("lime_name", lime);
@@ -943,10 +960,10 @@
     if (!weeks.length) { box.innerHTML = '<h2>Bonuses</h2><p class="muted small">Upload a Lime weekly report first, then you can add bonuses to that week.</p>'; return; }
     var r = await Promise.all([
       sb.from("payroll_entries").select("week_start,lime_name,email,bonus,bonus_note,manual,tasks,adjustment").neq("bonus", 0).order("week_start", { ascending: false }),
-      sb.from("lime_names").select("lime_name,email")
+      bonusPeople()
     ]);
     if (!$("bonusCard")) return;
-    var list = r[0].data || [], names = (r[1].data || []).slice().sort(function (a, b) { return personName(a.email).localeCompare(personName(b.email)); });
+    var list = r[0].data || [], names = r[1];
     var wk = {}; weeks.forEach(function (w) { wk[w.week_start] = w; });
     var yr = String(new Date().getFullYear()), tot = 0, totYr = 0;
     list.forEach(function (b) { tot += +b.bonus; if (wk[b.week_start] && wk[b.week_start].week_end.slice(0, 4) === yr) totYr += +b.bonus; });
@@ -1173,8 +1190,7 @@
     return doImport(rep, fileName, file, plan);
   }
   async function askBonusPlan(rep, owners, total, pre) {
-    var ln = await sb.from("lime_names").select("lime_name,email");
-    var names = (ln.data || []).slice().sort(function (a, b) { return personName(a.email).localeCompare(personName(b.email)); });
+    var names = await bonusPeople();
     var emailOf = {}; names.forEach(function (n) { emailOf[n.lime_name] = n.email; });
     var inWeek = {}; rep.rows.forEach(function (x) { inWeek[x.limeName] = 1; });
     var opts = '<option value="">Choose a person…</option>' + names.map(function (n) { return '<option value="' + esc(n.lime_name) + '">' + esc(personName(n.email)) + (inWeek[n.lime_name] ? "" : " (not in this report)") + "</option>"; }).join("");
