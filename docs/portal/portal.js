@@ -373,24 +373,20 @@
     var anyB = rows.some(function (x) { return Number(x.bonus || 0) !== 0; }), anyA = rows.some(function (x) { return Number(x.adjustment || 0) !== 0; });
     var now = new Date(), ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0"), y = String(now.getFullYear());
     var sum = function (f) { return rows.filter(f).reduce(function (a, x) { return a + Number(x.actual_pay); }, 0); };
-    // "70 swaps · 37 moves" from Lime's count of each task type.
-    var TT = { "Battery Swap": ["swap", "swaps"], "Move": ["move", "moves"], "Drop-Off": ["drop-off", "drop-offs"], "Retrieval": ["retrieval", "retrievals"], "Service": ["service", "services"], "Tidy": ["tidy", "tidies"], "Charge": ["charge", "charges"] };
-    var mix = function (m) {
-      if (!m) return "";
-      return Object.keys(m).filter(function (k) { return +m[k] > 0; }).sort(function (a, b) { return m[b] - m[a]; }).map(function (k) {
-        var n = +m[k], w = TT[k] || [k.toLowerCase(), k.toLowerCase()]; return n + " " + (n === 1 ? w[0] : w[1]);
-      }).join(" · ");
-    };
-    var anyM = rows.some(function (x) { return mix(x.task_mix); });
+    // One column per task type from Lime's report (only types this person has done).
+    var TT = [["Battery Swap", "Swaps"], ["Move", "Moves"], ["Drop-Off", "Drop-offs"], ["Retrieval", "Retrievals"], ["Service", "Service"], ["Tidy", "Tidy"], ["Charge", "Charge"]];
+    rows.forEach(function (x) { Object.keys(x.task_mix || {}).forEach(function (k) { if (!TT.some(function (t) { return t[0] === k; })) TT.push([k, k]); }); });
+    var cols = TT.filter(function (t) { return rows.some(function (x) { return x.task_mix && +x.task_mix[t[0]] > 0; }); });
+    var typeCells = function (x) { return cols.map(function (t) { var n = x.task_mix ? +x.task_mix[t[0]] || 0 : 0; return '<td class="num">' + (n || "—") + "</td>"; }).join(""); };
     var lbl = function (a, b) { var x = parseDate(a), z = parseDate(b); return MON[x.getMonth()] + " " + x.getDate() + " – " + (z.getMonth() !== x.getMonth() ? MON[z.getMonth()] + " " : "") + z.getDate(); };
     box.innerHTML = '<div class="stats">' +
       '<div class="stat"><div class="k">Latest week</div><div class="v">' + money(rows[0].actual_pay) + '</div><div class="s">' + lbl(rows[0].week_start, rows[0].week_end) + " · " + rows[0].tasks + " tasks</div></div>" +
       '<div class="stat"><div class="k">This month</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 7) === ym; })) + "</div></div>" +
       '<div class="stat"><div class="k">This year</div><div class="v">' + money(sum(function (x) { return x.week_end.slice(0, 4) === y; })) + "</div></div></div></div>" +
-      '<div class="card"><h2>Weekly earnings</h2><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th>' + (anyM ? "<th>Breakdown</th>" : "") + (anyB ? '<th class="num">Bonus</th>' : "") + (anyA ? '<th class="num">Adjustment</th>' : "") + '<th class="num">Pay</th></tr></thead><tbody>' +
+      '<div class="card"><h2>Weekly earnings</h2><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th>' + cols.map(function (t) { return '<th class="num">' + esc(t[1]) + "</th>"; }).join("") + (anyB ? '<th class="num">Bonus</th>' : "") + (anyA ? '<th class="num">Adjustment</th>' : "") + '<th class="num">Pay</th></tr></thead><tbody>' +
       rows.map(function (x) { var b = Number(x.bonus || 0), a = Number(x.adjustment || 0);
         return "<tr><td>" + lbl(x.week_start, x.week_end) + ", " + x.week_end.slice(0, 4) + (x.notes ? '<div class="small muted">' + esc(x.notes) + "</div>" : "") + '</td><td class="num">' + x.tasks + "</td>" +
-          (anyM ? '<td class="small">' + (esc(mix(x.task_mix)) || "—") + "</td>" : "") + (anyB ? '<td class="num">' + (b ? sgn(b) : "—") + "</td>" : "") + (anyA ? '<td class="num">' + (a ? sgn(a) : "—") + "</td>" : "") +
+          typeCells(x) + (anyB ? '<td class="num">' + (b ? sgn(b) : "—") + "</td>" : "") + (anyA ? '<td class="num">' + (a ? sgn(a) : "—") + "</td>" : "") +
           '<td class="num"><b>' + money(x.actual_pay) + "</b></td></tr>"; }).join("") +
       '</tbody></table></div></div>';
   }
