@@ -481,14 +481,25 @@
     var everyone = data.assoc.filter(function (a) { return a.status !== "pending"; });
     var isAdm = function (a) { return data.admins.indexOf(a.user_id) >= 0; };
     var acctIds = {}; everyone.forEach(function (a) { acctIds[a.user_id] = 1; });
-    var listOnly = data.invites.filter(function (i) { return !i.claimed_by || !acctIds[i.claimed_by]; });
+    var listOnlyAll = data.invites.filter(function (i) { return !i.claimed_by || !acctIds[i.claimed_by]; });
+    // Inactive = their team-list entry is marked inactive. They move to their own section at the bottom.
+    var acctInact = function (a) { var inv = data.invites.filter(function (i) { return i.claimed_by === a.user_id; }); return inv.length > 0 && inv.every(function (i) { return i.inactive_at; }); };
+    var match = function (a) { var m = data.matches[a.user_id] || {}; return !q || [a.full_name, a.phone, a.email, m.login_email].join(" ").toLowerCase().indexOf(q) >= 0; };
+    var imatch = function (i) { return !q || [i.full_name, i.phone, i.email].join(" ").toLowerCase().indexOf(q) >= 0; };
+    var inactRows = everyone.filter(function (a) { return acctInact(a) && match(a); })
+      .concat(listOnlyAll.filter(function (i) { return i.inactive_at && imatch(i); }).map(function (i) { return { inv: i, full_name: i.full_name }; }))
+      .sort(function (a, b) { return a.full_name.localeCompare(b.full_name); });
+    var nInact = everyone.filter(acctInact).length + listOnlyAll.filter(function (i) { return i.inactive_at; }).length;
+    everyone = everyone.filter(function (a) { return !acctInact(a); });
+    var listOnly = listOnlyAll.filter(function (i) { return !i.inactive_at; });
     var counts = { all: everyone.length + listOnly.length, active: 0, needs: 0, noacct: listOnly.length, admins: 0, removed: 0 };
     everyone.forEach(function (a) { counts[rosterState(a)]++; if (isAdm(a)) counts.admins++; });
     $("rstats").innerHTML =
       '<div class="rstat"><b>' + counts.all + '</b><span>People</span></div>' +
       '<div class="rstat ok"><b>' + counts.active + '</b><span>Active</span></div>' +
       '<div class="rstat warn"><b>' + counts.needs + '</b><span>Need to sign</span></div>' +
-      '<div class="rstat"><b>' + counts.noacct + '</b><span>No account yet</span></div>';
+      '<div class="rstat"><b>' + counts.noacct + '</b><span>No account yet</span></div>' +
+      '<div class="rstat"><b>' + nInact + '</b><span>Inactive</span></div>';
     var F = [["all", "All"], ["active", "Active"], ["needs", "Needs agreement"], ["noacct", "No account yet"], ["admins", "Admins"], ["removed", "Removed"]];
     $("rfilters").innerHTML = F.map(function (f) {
       if (f[0] === "removed" && !counts.removed && rosterF !== "removed") return "";
@@ -499,17 +510,13 @@
       if (rosterF === "noacct") return false;
       if (rosterF === "admins" && !isAdm(a)) return false;
       if (["active", "needs", "removed"].indexOf(rosterF) >= 0 && rosterState(a) !== rosterF) return false;
-      var m = data.matches[a.user_id] || {};
-      return !q || [a.full_name, a.phone, a.email, m.login_email].join(" ").toLowerCase().indexOf(q) >= 0;
+      return match(a);
     });
-    if (rosterF === "all" || rosterF === "noacct") rows = rows.concat(listOnly.filter(function (i) {
-      return !q || [i.full_name, i.phone, i.email].join(" ").toLowerCase().indexOf(q) >= 0;
-    }).map(function (i) { return { inv: i, full_name: i.full_name }; }));
+    if (rosterF === "all" || rosterF === "noacct") rows = rows.concat(listOnly.filter(imatch).map(function (i) { return { inv: i, full_name: i.full_name }; }));
     rows.sort(function (a, b) { return a.full_name.localeCompare(b.full_name); });
-    if (!rows.length) { $("rtable").innerHTML = '<p class="muted" style="padding:14px 2px">' + (counts.all ? "Nobody matches." : "Nobody on the team yet.") + "</p>"; return; }
-    var html = "";
-    rows.forEach(function (a) {
-      if (a.inv) { html += listOnlyCard(a.inv); return; }
+    var one = function (a) {
+      var html = "";
+      if (a.inv) return listOnlyCard(a.inv);
       var w = waiverFor(a.user_id), st = rosterState(a), m = data.matches[a.user_id] || {};
       var invs = data.invites.filter(function (i) { return i.claimed_by === a.user_id; }).sort(function (x, y) { return String(x.claimed_at).localeCompare(String(y.claimed_at)); });
       var src = invs.length ? (invs[0].source || "") : null;
@@ -567,11 +574,18 @@
             '<button class="btn ghost sm" data-pw="' + a.user_id + '" data-n="' + esc(a.full_name) + '">Set temporary password</button>' +
             (isAdm(a) ? '<button class="btn ghost sm" data-unadmin="' + a.user_id + '" data-n="' + esc(a.full_name) + '">Remove admin</button>'
               : (a.status === "approved" ? '<button class="btn ghost sm" data-mkadmin="' + a.user_id + '" data-n="' + esc(a.full_name) + '">Make admin</button>' : "")) +
+            (invs.length ? '<button class="btn ghost sm" data-inact="' + a.user_id + '" data-n="' + esc(a.full_name) + '" data-to="' + (acctInact(a) ? "active" : "inactive") + '">' + (acctInact(a) ? "Move back to active" : "Move to inactive") + "</button>" : "") +
             (a.status === "approved" ? '<button class="btn danger sm" data-revoke="' + a.user_id + '">Remove access</button>' : '<button class="btn sm" data-reapprove="' + a.user_id + '">Restore access</button>') +
           "</div></div>" +
         "</div></td></tr>";
-    });
-    $("rtable").innerHTML = '<div class="tablewrap"><table class="teamtbl"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Pay plan</th><th>Came from</th><th>Portal account</th><th></th></tr></thead><tbody>' + html + "</tbody></table></div>";
+      return html;
+    };
+    var head = '<div class="tablewrap"><table class="teamtbl"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Pay plan</th><th>Came from</th><th>Portal account</th><th></th></tr></thead><tbody>';
+    $("rtable").innerHTML = (rows.length ? head + rows.map(one).join("") + "</tbody></table></div>"
+        : '<p class="muted" style="padding:14px 2px">' + (counts.all ? "Nobody matches." : "Nobody on the team yet.") + "</p>") +
+      (nInact ? '<div class="inact-sec"><h3 class="sep-h" style="margin-top:22px">Inactive <span class="muted small">(' + nInact + ')</span></h3>' +
+        '<p class="tiny" style="margin:0 0 8px">Not working right now. Their account, pay history and paperwork are kept. Open Details to move them back to active.</p>' +
+        (inactRows.length ? head.replace('class="teamtbl"', 'class="teamtbl inact"') + inactRows.map(one).join("") + "</tbody></table></div>" : '<p class="muted small">Nobody matches.</p>') + "</div>" : "");
     var T = $("rtable");
     T.querySelectorAll("[data-open]").forEach(function (b) { b.onclick = function () {
       var k = b.dataset.open, row = null;
@@ -653,6 +667,16 @@
         if ($("srcTable") && data.prod) sourceTable();
       };
     });
+    T.querySelectorAll("[data-inact]").forEach(function (b) { b.onclick = async function () {
+      var k = b.dataset.inact, toIn = b.dataset.to === "inactive";
+      if (toIn && !confirm("Move " + b.dataset.n + " to Inactive?\n\nThey stay on the team list with their account, pay history and paperwork. Nothing is deleted, and you can move them back any time.")) return;
+      b.disabled = true;
+      var val = toIn ? new Date().toISOString() : null;
+      var r = k.indexOf("inv:") === 0 ? await sb.from("roster_invites").update({ inactive_at: val }).eq("email", k.slice(4)).select()
+        : await sb.from("roster_invites").update({ inactive_at: val }).eq("claimed_by", k).select();
+      if (r.error || !(r.data || []).length) { b.disabled = false; alert("Could not move them."); return; }
+      rosterOpen[k] = false; await loadAll(); draw();
+    }; });
     T.querySelectorAll("[data-rename]").forEach(function (b) { b.onclick = async function () {
       var k = b.dataset.rename, v = prompt("Full name, exactly as it is on their driver's license.\n\nThis changes the name in admin and in their portal. Signed agreements and W-9s keep the name they were signed with.", b.dataset.n);
       if (v === null) return;
@@ -702,7 +726,9 @@
         '<div class="rsec"><h4>Activity</h4>' + (rosterAct
           ? '<div class="ract"><div><b>' + tasks + '</b><span>tasks on payroll</span></div><div><b>' + (last ? esc(fmtDate(last + "T12:00:00")) : "—") + "</b><span>last week worked</span></div></div>"
           : '<p class="tiny">Loading…</p>') + "</div>" +
-        '<div class="rsec"><h4>Actions</h4><div class="toolbar" style="margin:0"><button class="btn danger sm" data-del="' + esc(i.email) + '" data-n="' + esc(i.full_name) + '">Remove from team</button></div></div>' +
+        '<div class="rsec"><h4>Actions</h4><div class="toolbar" style="margin:0">' +
+          '<button class="btn ghost sm" data-inact="inv:' + esc(i.email) + '" data-n="' + esc(i.full_name) + '" data-to="' + (i.inactive_at ? "active" : "inactive") + '">' + (i.inactive_at ? "Move back to active" : "Move to inactive") + "</button>" +
+          '<button class="btn danger sm" data-del="' + esc(i.email) + '" data-n="' + esc(i.full_name) + '">Remove from team</button></div></div>' +
       "</div></td></tr>";
   }
   // One row of the Team table, plus the start of its hidden details row (the caller adds the body and closes it).

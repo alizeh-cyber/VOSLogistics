@@ -584,3 +584,6 @@ table.em-log td { font-size:13px; }
 .echip.t5 { background:#fbe6f1; border-color:#f1c6dd; color:#a8236f; } /* Tidy: pink */
 .echip.t6 { background:#f3efe6; border-color:#e2d9c4; color:#7d6223; } /* Charge: tan */
 .eadj { font-size:13px; color:var(--accent); font-weight:600; margin-left:4px; }
+/* Team: inactive section */
+.teamtbl.inact tr.tperson td { color: var(--muted, #6b7280); }
+.teamtbl.inact tr.tperson .tname b { font-weight: 600; }
