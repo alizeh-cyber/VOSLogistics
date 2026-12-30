@@ -21,6 +21,10 @@
   if (tab === "team") tab = "roster"; // Team list and Associates are now one tab
 
   var TZ = "America/Chicago"; // VOS works in Austin time
+  // Presentation mode: hides the Bonuses section on Payroll and the Pay plan column on Team
+  // (pay plans still show inside each person's Details). Set to false to show them again.
+  var PRESENTING = true;
+
   function fmtDate(s) { return s ? new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: TZ }) : ""; }
   function fmtDateTime(s) { return s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: TZ }) : ""; }
   function badge(map, k) { var v = map[k] || [k, ""]; return '<span class="badge ' + v[1] + '">' + esc(v[0]) + "</span>"; }
@@ -530,8 +534,8 @@
         (st === "active" && !data.w9[a.user_id] ? '<span class="badge amber">W-9 missing</span>' : st === "active" && data.w9[a.user_id].form_rev !== VOS.W9_REV ? '<span class="badge amber">W-9 outdated</span>' : "") +
         (isAdm(a) ? '<span class="badge blue">Admin</span>' : "");
       var act = rosterAct ? { up: rosterAct.up[a.user_id] || 0, tasks: rosterAct.tasks[login] || 0, last: rosterAct.lastWeek[login] } : null;
-      html += teamRow(a.user_id, a.full_name, a.email || login, a.phone,
-          '<select data-plan="' + a.user_id + '" title="' + esc(planTiers(a.pay_plan)) + '">' + planOptions(a.pay_plan) + "</select>",
+      var planSel = '<select data-plan="' + a.user_id + '" title="' + esc(planTiers(a.pay_plan)) + '">' + planOptions(a.pay_plan) + "</select>";
+      html += teamRow(a.user_id, a.full_name, a.email || login, a.phone, planSel,
           src !== null ? '<select data-src="' + esc(invs[0].email) + '" data-srcuid="' + a.user_id + '">' + sourceOptions(src) + "</select>" : '<span class="tiny muted">—</span>',
           tags, lastLogin(a.user_id)) +
         '<div class="rbody">' +
@@ -540,7 +544,7 @@
             (a.email ? '<a class="btn ghost sm" href="mailto:' + esc(a.email) + '">Email</a>' : "") +
             '<button class="btn ghost sm" data-rename="' + a.user_id + '" data-n="' + esc(a.full_name) + '">Edit name</button></div>' +
             '<p class="tiny" style="margin-top:6px">Logs in with ' + esc(login) + " · joined " + fmtDate(a.created_at) + "</p></div>" +
-          '<div class="rsec"><h4>Pay plan</h4><p class="small" style="margin:0">' + esc(planLabel(a.pay_plan)) + '</p><p class="tiny" style="margin-top:4px">' + esc(planTiers(a.pay_plan)) + "</p></div>" +
+          '<div class="rsec"><h4>Pay plan</h4>' + (PRESENTING ? planSel : '<p class="small" style="margin:0">' + esc(planLabel(a.pay_plan)) + "</p>") + '<p class="tiny" style="margin-top:4px">' + esc(planTiers(a.pay_plan)) + "</p></div>" +
           (function () {
             var e = earningsFor(a, login);
             if (!e) return '<div class="rsec"><h4>Earnings</h4><p class="tiny">Loading…</p></div>';
@@ -585,7 +589,7 @@
         "</div></td></tr>";
       return html;
     };
-    var head = '<div class="tablewrap"><table class="teamtbl"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Pay plan</th><th>Came from</th><th>Portal account</th><th>Last login</th><th></th></tr></thead><tbody>';
+    var head = '<div class="tablewrap"><table class="teamtbl"><thead><tr><th>Name</th><th>Email</th><th>Phone</th>' + (PRESENTING ? "" : "<th>Pay plan</th>") + '<th>Came from</th><th>Portal account</th><th>Last login</th><th></th></tr></thead><tbody>';
     $("rtable").innerHTML = (rows.length ? head + rows.map(one).join("") + "</tbody></table></div>"
         : '<p class="muted" style="padding:14px 2px">' + (counts.all ? "Nobody matches." : "Nobody on the team yet.") + "</p>") +
       (nInact ? '<div class="inact-sec"><h3 class="sep-h" style="margin-top:22px">Inactive <span class="muted small">(' + nInact + ')</span></h3>' +
@@ -717,8 +721,8 @@
   // Someone on the team who hasn't made a portal account yet.
   function listOnlyCard(i) {
     var key = "inv:" + i.email, tasks = rosterAct ? (rosterAct.tasks[i.email] || 0) : null, last = rosterAct ? rosterAct.lastWeek[i.email] : null;
-    return teamRow(key, i.full_name, i.email, i.phone,
-        '<select data-iplan="' + esc(i.email) + '" title="' + esc(planTiers(i.pay_plan)) + '">' + planOptions(i.pay_plan) + "</select>",
+    var planSel = '<select data-iplan="' + esc(i.email) + '" title="' + esc(planTiers(i.pay_plan)) + '">' + planOptions(i.pay_plan) + "</select>";
+    return teamRow(key, i.full_name, i.email, i.phone, planSel,
         '<select data-src="' + esc(i.email) + '">' + sourceOptions(i.source || "") + "</select>",
         '<span class="badge">No account yet</span>', '<span class="muted">—</span>') +
       '<div class="rbody">' +
@@ -727,7 +731,7 @@
           '<a class="btn ghost sm" href="mailto:' + esc(i.email) + '">Email</a>' +
           '<button class="btn ghost sm" data-rename="inv:' + esc(i.email) + '" data-n="' + esc(i.full_name) + '">Edit name</button></div>' +
           '<p class="tiny" style="margin-top:6px">Added ' + fmtDate(i.created_at) + ". They get this pay plan when they make a portal account with " + esc(i.email) + ".</p></div>" +
-        '<div class="rsec"><h4>Pay plan</h4><p class="small" style="margin:0">' + esc(planLabel(i.pay_plan)) + '</p><p class="tiny" style="margin-top:4px">' + esc(planTiers(i.pay_plan)) + "</p></div>" +
+        '<div class="rsec"><h4>Pay plan</h4>' + (PRESENTING ? planSel : '<p class="small" style="margin:0">' + esc(planLabel(i.pay_plan)) + "</p>") + '<p class="tiny" style="margin-top:4px">' + esc(planTiers(i.pay_plan)) + "</p></div>" +
         '<div class="rsec"><h4>Activity</h4>' + (rosterAct
           ? '<div class="ract"><div><b>' + tasks + '</b><span>tasks on payroll</span></div><div><b>' + (last ? esc(fmtDate(last + "T12:00:00")) : "—") + "</b><span>last week worked</span></div></div>"
           : '<p class="tiny">Loading…</p>') + "</div>" +
@@ -747,10 +751,10 @@
   function teamRow(key, name, email, phone, planSel, srcSel, tags, login) {
     var open = !!rosterOpen[key];
     return '<tr class="tperson' + (open ? " open" : "") + '"><td><button class="linkbtn tname" data-open="' + esc(key) + '" aria-expanded="' + open + '"><b>' + esc(name) + "</b></button></td>" +
-      "<td>" + esc(email) + "</td><td>" + esc(phone || "") + "</td><td>" + planSel + "</td><td>" + srcSel + '</td><td class="ttags">' + tags + "</td>" +
+      "<td>" + esc(email) + "</td><td>" + esc(phone || "") + "</td>" + (PRESENTING ? "" : "<td>" + planSel + "</td>") + "<td>" + srcSel + '</td><td class="ttags">' + tags + "</td>" +
       '<td class="small" style="white-space:nowrap">' + (login || "") + "</td>" +
       '<td><button class="btn ghost sm" data-open="' + esc(key) + '" aria-expanded="' + open + '">Details</button></td></tr>' +
-      '<tr class="tdetail" data-uid="' + esc(key) + '"' + (open ? "" : " hidden") + '><td colspan="8">';
+      '<tr class="tdetail" data-uid="' + esc(key) + '"' + (open ? "" : " hidden") + '><td colspan="' + (PRESENTING ? 7 : 8) + '">';
   }
   async function setStatus(uid, st, plan) {
     var r = await sb.from("associates").update({ status: st }).eq("user_id", uid).select().single();
@@ -841,7 +845,7 @@
         '<p class="tiny" style="margin:8px 0 0">Everyone in the report gets that week added to their pay. Uploading the same week again updates it and keeps bonuses and hand-set rent.</p></div>' +
       '<div class="card" id="overview"><h2>Overview</h2><p class="muted small">Loading…</p></div>' +
       '<div class="card"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Weekly payroll</h2><select id="weekSel" style="width:auto"></select></div><div id="payBox"><p class="muted">Loading…</p></div></div>' +
-      '<div class="card" id="bonusCard"><h2>Bonuses</h2><p class="muted small">Loading…</p></div>';
+      (PRESENTING ? "" : '<div class="card" id="bonusCard"><h2>Bonuses</h2><p class="muted small">Loading…</p></div>');
     var peopleReady = loadPeople();
     var pick = async function (f) { if (!f) return; await peopleReady; handleUpload(f); };
     $("limePdf").onchange = function () { pick(this.files[0]); this.value = ""; };
