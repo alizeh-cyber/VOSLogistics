@@ -23,7 +23,7 @@
   var TZ = "America/Chicago"; // VOS works in Austin time
   // Presentation mode: hides the Bonuses section on Payroll and the Pay plan column on Team
   // (pay plans still show inside each person's Details). Set to false to show them again.
-  var PRESENTING = true;
+  var PRESENTING = false;
 
   function fmtDate(s) { return s ? new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: TZ }) : ""; }
   function fmtDateTime(s) { return s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: TZ }) : ""; }
@@ -842,7 +842,7 @@
       '<div class="card"><label class="drop" id="drop" for="limePdf"><input type="file" id="limePdf" accept="application/pdf,.pdf">' +
         '<span class="drop-ic" aria-hidden="true">⬆</span><span><b>Upload this week\'s Lime report</b><em>Drop the "Logistics Provider Weekly Report" PDF here, or click to choose it</em></span></label>' +
         '<p class="small muted" id="upMsg" style="margin:10px 0 0"></p><div id="mapBox"></div><div class="error" id="upErr"></div>' +
-        '<p class="tiny" style="margin:8px 0 0">Everyone in the report gets that week added to their pay. Uploading the same week again updates it and keeps bonuses and hand-set rent.</p></div>' +
+        '<p class="tiny" style="margin:8px 0 0">Everyone in the report gets that week added to their pay. Uploading the same week again updates it and keeps ' + (PRESENTING ? "" : "bonuses and ") + 'hand-set rent.</p></div>' +
       '<div class="card" id="overview"><h2>Overview</h2><p class="muted small">Loading…</p></div>' +
       '<div class="card"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Weekly payroll</h2><select id="weekSel" style="width:auto"></select></div><div id="payBox"><p class="muted">Loading…</p></div></div>' +
       (PRESENTING ? "" : '<div class="card" id="bonusCard"><h2>Bonuses</h2><p class="muted small">Loading…</p></div>');
@@ -905,15 +905,15 @@
     box.innerHTML = '<div class="ov-head"><div><h2 style="margin:0">Overview</h2><p class="tiny" style="margin:2px 0 0">Latest week: ' + esc(L.range) + "</p></div>" +
       '<div class="ovseg" role="tablist"><button data-m="cut">VOS earnings</button><button data-m="tasks">Team tasks</button></div></div>' +
       '<div class="ov-stats">' +
-        '<div><span>VOS earnings</span><b>' + money(L.earn) + "</b>" + delta(L.earn, P && P.earn, true) + '<em><i class="sw sw-cut"></i>Cut ' + money(L.cut) + ' + <i class="sw sw-bon"></i>bonus ' + money(L.vosb) + "</em></div>" +
+        '<div><span>VOS earnings</span><b>' + money(L.earn) + "</b>" + delta(L.earn, P && P.earn, true) + (PRESENTING ? "" : '<em><i class="sw sw-cut"></i>Cut ' + money(L.cut) + ' + <i class="sw sw-bon"></i>bonus ' + money(L.vosb) + "</em>") + "</div>" +
         '<div><span>Team tasks</span><b>' + nf(L.tasks) + "</b>" + delta(L.tasks, P && P.tasks) + "</div>" +
         '<div><span>Lime paid for work</span><b>' + money(L.gross) + "</b><em>" + L.pct + "% kept by VOS · " + L.people + " people</em></div>" +
-        '<div><span>VOS bonus</span><b>' + money(L.vosb) + "</b><em>Lime bonus " + money(L.lime) + " − associates " + money(L.bonus) + " − marketing " + money(L.mkt) + "</em></div>" +
+        (PRESENTING ? "" : '<div><span>VOS bonus</span><b>' + money(L.vosb) + "</b><em>Lime bonus " + money(L.lime) + " − associates " + money(L.bonus) + " − marketing " + money(L.mkt) + "</em></div>") +
       "</div>" +
-      '<div class="tt-chart" id="ovChart" role="img"></div><div class="ov-legend" id="ovLegend"><span><i class="sw sw-cut"></i>VOS cut (fees kept)</span><span><i class="sw sw-bon"></i>VOS bonus (from Lime)</span></div>' +
-      '<p class="tiny ov-foot">Last ' + ovPts.length + " weeks: <b>" + money(sum("cut")) + "</b> VOS cut · <b>" + nf(sum("tasks")) + "</b> tasks · <b>" + money(sum("vosb")) + "</b> VOS bonus · <b>" + money(sum("cut") + sum("vosb")) + "</b> VOS earnings in total. Click a bar to open that week.</p>" +
-      '<details class="tt-table"><summary class="small">Show as table</summary><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th><th class="num">Lime paid</th><th class="num">VOS cut</th><th class="num">% kept</th><th class="num">Lime bonus</th><th class="num">Bonuses to associates</th><th class="num">Marketing</th><th class="num">VOS bonus</th><th class="num">VOS earnings</th><th class="num">Paid out</th></tr></thead><tbody>' +
-        ovPts.slice().reverse().map(function (p) { return "<tr><td>" + esc(p.range) + '</td><td class="num">' + nf(p.tasks) + '</td><td class="num">' + money(p.gross) + '</td><td class="num"><b>' + money(p.cut) + '</b></td><td class="num">' + p.pct + '%</td><td class="num">' + money(p.lime) + '</td><td class="num">' + money(p.bonus) + '</td><td class="num">' + money(p.mkt) + '</td><td class="num">' + money(p.vosb) + '</td><td class="num"><b>' + money(p.cut + p.vosb) + '</b></td><td class="num">' + money(p.paid) + "</td></tr>"; }).join("") +
+      '<div class="tt-chart" id="ovChart" role="img"></div><div class="ov-legend" id="ovLegend"' + (PRESENTING ? " hidden" : "") + '>' + (PRESENTING ? "" : '<span><i class="sw sw-cut"></i>VOS cut (fees kept)</span><span><i class="sw sw-bon"></i>VOS bonus (from Lime)</span>') + "</div>" +
+      '<p class="tiny ov-foot">Last ' + ovPts.length + " weeks: <b>" + money(sum("cut")) + "</b> VOS cut · <b>" + nf(sum("tasks")) + "</b> tasks · " + (PRESENTING ? "" : "<b>" + money(sum("vosb")) + "</b> VOS bonus · ") + "<b>" + money(sum("cut") + sum("vosb")) + "</b> VOS earnings in total. Click a bar to open that week.</p>" +
+      '<details class="tt-table"><summary class="small">Show as table</summary><div class="tablewrap"><table><thead><tr><th>Week</th><th class="num">Tasks</th><th class="num">Lime paid</th><th class="num">VOS cut</th><th class="num">% kept</th>' + (PRESENTING ? "" : '<th class="num">Lime bonus</th><th class="num">Bonuses to associates</th><th class="num">Marketing</th><th class="num">VOS bonus</th>') + '<th class="num">VOS earnings</th><th class="num">Paid out</th></tr></thead><tbody>' +
+        ovPts.slice().reverse().map(function (p) { return "<tr><td>" + esc(p.range) + '</td><td class="num">' + nf(p.tasks) + '</td><td class="num">' + money(p.gross) + '</td><td class="num"><b>' + money(p.cut) + '</b></td><td class="num">' + p.pct + "%</td>" + (PRESENTING ? "" : '<td class="num">' + money(p.lime) + '</td><td class="num">' + money(p.bonus) + '</td><td class="num">' + money(p.mkt) + '</td><td class="num">' + money(p.vosb) + "</td>") + '<td class="num"><b>' + money(p.cut + p.vosb) + '</b></td><td class="num">' + money(PRESENTING ? p.paid - p.bonus : p.paid) + "</td></tr>"; }).join("") +
       "</tbody></table></div></details>";
     box.querySelectorAll(".ovseg button").forEach(function (b) { b.onclick = function () { ovMode = b.dataset.m; try { localStorage.setItem("vosOvMode", ovMode); } catch (e) {} renderOvChart(); }; });
     renderOvChart();
@@ -922,14 +922,14 @@
     var box = $("overview"); if (!box) return;
     box.querySelectorAll(".ovseg button").forEach(function (b) { var on = b.dataset.m === ovMode; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
     var cut = ovMode === "cut";
-    ovPts.forEach(function (p) { p.value = cut ? p.earn : p.tasks; p.base = cut ? p.cut : p.tasks; });
-    $("ovLegend").hidden = !cut;
-    $("ovChart").setAttribute("aria-label", "Bar chart of " + (cut ? "VOS earnings (cut plus bonus)" : "team tasks") + " per week");
+    ovPts.forEach(function (p) { p.value = cut ? p.earn : p.tasks; p.base = cut && !PRESENTING ? p.cut : p.value; });
+    $("ovLegend").hidden = !cut || PRESENTING;
+    $("ovChart").setAttribute("aria-label", "Bar chart of " + (cut ? (PRESENTING ? "VOS earnings" : "VOS earnings (cut plus bonus)") : "team tasks") + " per week");
     barChart("ovChart", ovPts, cut ? function (v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); } : function (v) { return Number(v).toLocaleString("en-US"); },
       cut ? "#2f5d8a" : "#3f7d1c", cut ? "#d08a1e" : null, function (p) {
-        return "<b>" + esc(p.range) + "</b><br>" + (cut ? "VOS earnings <b>" + money(p.earn) + '</b><br><i class="sw sw-cut"></i>Cut ' + money(p.cut) + " (" + p.pct + "%)" + (p.vosb ? '<br><i class="sw sw-bon"></i>Bonus ' + money(p.vosb) : "") : Number(p.tasks).toLocaleString("en-US") + " tasks · " + p.people + " people") +
-          (p.lime && !cut ? '<br><span class="muted">VOS bonus ' + money(p.vosb) + "</span>" : "") +
-          (p.bonus ? '<br><span class="muted">Bonuses to associates ' + money(p.bonus) + "</span>" : "");
+        return "<b>" + esc(p.range) + "</b><br>" + (cut ? "VOS earnings <b>" + money(p.earn) + '</b><br><i class="sw sw-cut"></i>Cut ' + money(p.cut) + " (" + p.pct + "%)" + (p.vosb && !PRESENTING ? '<br><i class="sw sw-bon"></i>Bonus ' + money(p.vosb) : "") : Number(p.tasks).toLocaleString("en-US") + " tasks · " + p.people + " people") +
+          (p.lime && !cut && !PRESENTING ? '<br><span class="muted">VOS bonus ' + money(p.vosb) + "</span>" : "") +
+          (p.bonus && !PRESENTING ? '<br><span class="muted">Bonuses to associates ' + money(p.bonus) + "</span>" : "");
       });
   }
   function fmtShort(d) { var p = d.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
@@ -1116,23 +1116,25 @@
   async function drawWeek(w) {
     var r = await sb.from("payroll_entries").select("*").eq("week_start", w.week_start);
     var rows = (r.data || []).sort(function (a, b) { return personName(a.email).localeCompare(personName(b.email)); });
+    if (PRESENTING) rows = rows.filter(function (e) { return !(e.tasks === 0 && !+e.gross && !+e.adjustment && +e.bonus); });   // bonus-only rows
+    var showPay = function (e) { return PRESENTING ? e.actual_pay - e.bonus : e.actual_pay; };
     var T = { tasks: 0, gross: 0, rent: 0, bonus: 0, adj: 0, pay: 0, van: 0 };
     rows.forEach(function (e) { if (e.adj_passthrough) T.van -= +(e.adjustment || 0); T.tasks += e.tasks; T.gross += +e.gross; T.rent += +e.rent_total; T.bonus += +e.bonus; T.adj += +(e.adjustment || 0); T.pay += +e.actual_pay; });
-    var h = '<p class="small muted">Uploaded ' + esc(fmtDateTime(w.uploaded_at)) + (w.source_file ? " from " + esc(w.source_file) : "") + ". Edit rent, bonus or adjustment in a box and press Enter or click away; earnings update right away. Adjustments are one-off corrections (for example, a past underpayment).</p>" +
-      splitPanel(rows) +
-      '<div class="tablewrap"><table class="pay"><thead><tr><th>Name</th><th>Lime name</th><th class="num">Tasks</th><th class="num">Gross pay</th><th class="num">Rent / task</th><th class="num">Rent total</th><th class="num">Bonus</th><th class="num">Adjustment</th><th class="num">Actual pay</th></tr></thead><tbody>' +
+    var h = '<p class="small muted">Uploaded ' + esc(fmtDateTime(w.uploaded_at)) + (w.source_file ? " from " + esc(w.source_file) : "") + ". Edit rent, " + (PRESENTING ? "" : "bonus ") + "or adjustment in a box and press Enter or click away; earnings update right away. Adjustments are one-off corrections (for example, a past underpayment).</p>" +
+      (PRESENTING ? "" : splitPanel(rows)) +
+      '<div class="tablewrap"><table class="pay"><thead><tr><th>Name</th><th>Lime name</th><th class="num">Tasks</th><th class="num">Gross pay</th><th class="num">Rent / task</th><th class="num">Rent total</th>' + (PRESENTING ? "" : '<th class="num">Bonus</th>') + '<th class="num">Adjustment</th><th class="num">Actual pay</th></tr></thead><tbody>' +
       rows.map(function (e) {
         var why = e.fee_override ? "Set by hand" : (planLabel(e.plan) + (e.referrals ? " − " + e.referrals + " referral" + (e.referrals > 1 ? "s" : "") : ""));
         return '<tr><td><b>' + esc(personName(e.email, e.lime_name)) + '</b>' + (e.manual ? ' <span class="badge">Added by hand</span>' : "") + '</td><td class="small muted">' + esc(e.lime_name) + '</td><td class="num">' + e.tasks + '</td><td class="num">' + money(e.gross) + "</td>" +
           '<td class="num"><input class="paycell" type="number" step="0.01" min="0" data-fee="' + esc(e.lime_name) + '" value="' + Number(e.fee_per_task).toFixed(2) + '"><div class="tiny">' + esc(why) +
           (e.fee_override ? ' · <button class="link tiny" data-auto="' + esc(e.lime_name) + '">use automatic</button>' : "") + "</div></td>" +
-          '<td class="num">' + money(e.rent_total) + '</td><td class="num"><input class="paycell" type="number" step="0.01" data-bonus="' + esc(e.lime_name) + '" value="' + Number(e.bonus).toFixed(2) + '">' + (e.bonus_note ? '<div class="tiny">' + esc(e.bonus_note) + "</div>" : "") + "</td>" +
+          '<td class="num">' + money(e.rent_total) + "</td>" + (PRESENTING ? "" : '<td class="num"><input class="paycell" type="number" step="0.01" data-bonus="' + esc(e.lime_name) + '" value="' + Number(e.bonus).toFixed(2) + '">' + (e.bonus_note ? '<div class="tiny">' + esc(e.bonus_note) + "</div>" : "") + "</td>") +
           '<td class="num"><input class="paycell" type="number" step="0.01" data-adj="' + esc(e.lime_name) + '" value="' + Number(e.adjustment || 0).toFixed(2) + '">' + (e.adjustment_note ? '<div class="tiny">' + esc(e.adjustment_note) + "</div>" : "") +
           (+e.adjustment < 0 || e.adj_passthrough ? '<label class="tiny" style="display:block;white-space:nowrap"><input type="checkbox" data-van="' + esc(e.lime_name) + '"' + (e.adj_passthrough ? " checked" : "") + '> Van payment</label>' : "") + "</td>" +
-          '<td class="num"><b>' + money(e.actual_pay) + "</b></td></tr>";
+          '<td class="num"><b>' + money(showPay(e)) + "</b></td></tr>";
       }).join("") +
-      '</tbody><tfoot><tr><th>Total (' + rows.length + ' people)</th><th></th><th class="num">' + T.tasks + '</th><th class="num">' + money(T.gross) + '</th><th></th><th class="num">' + money(T.rent) + '</th><th class="num">' + money(T.bonus) + '</th><th class="num">' + money(T.adj) + '</th><th class="num">' + money(T.pay) + "</th></tr></tfoot></table></div>" +
-      '<p class="small" style="margin-top:12px"><b>VOS cut: ' + money(T.gross - (T.pay - T.bonus) - T.van) + "</b> (fees kept" + (T.adj ? ", after adjustments" : "") + ")" + (T.van ? " · Van payments: " + money(T.van) + " (passed to the van owner, not VOS earnings)" : "") + (T.bonus ? " · Bonuses paid: " + money(T.bonus) + " (separate)" : "") + (w.lime_fee != null ? ' · Lime report total: ' + (w.lime_tasks || 0) + " tasks, " + money(w.lime_fee) : "") + "</p>" +
+      '</tbody><tfoot><tr><th>Total (' + rows.length + ' people)</th><th></th><th class="num">' + T.tasks + '</th><th class="num">' + money(T.gross) + '</th><th></th><th class="num">' + money(T.rent) + "</th>" + (PRESENTING ? "" : '<th class="num">' + money(T.bonus) + "</th>") + '<th class="num">' + money(T.adj) + '</th><th class="num">' + money(PRESENTING ? T.pay - T.bonus : T.pay) + "</th></tr></tfoot></table></div>" +
+      '<p class="small" style="margin-top:12px"><b>VOS cut: ' + money(T.gross - (T.pay - T.bonus) - T.van) + "</b> (fees kept" + (T.adj ? ", after adjustments" : "") + ")" + (T.van ? " · Van payments: " + money(T.van) + " (passed to the van owner, not VOS earnings)" : "") + (T.bonus && !PRESENTING ? " · Bonuses paid: " + money(T.bonus) + " (separate)" : "") + (w.lime_fee != null ? ' · Lime report total: ' + (w.lime_tasks || 0) + " tasks, " + money(w.lime_fee) : "") + "</p>" +
       '<div class="toolbar" style="margin:12px 0 0"><button class="btn ghost sm" id="recalc">Recalculate rent</button>' + (w.pdf_path ? '<button class="btn ghost sm" id="limeDl">Lime report (PDF)</button>' : "") + '<button class="btn ghost sm" id="csv">Download for Excel (CSV)</button><button class="btn danger sm" id="delWeek">Delete this week</button></div>';
     $("payBox").innerHTML = h;
     async function save(lime, upd) {
